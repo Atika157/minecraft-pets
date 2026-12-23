@@ -82,7 +82,10 @@ function monster(c,mood){if(c.k===mood||!c.clientWidth)return;c.k=mood;const sc=
 function scrollu(){const d=S.today,s=S.settings,here=['worried','angry'].includes(S.reason),n=S.site?S.scroll_secs:0;beast.set('scrollu',0,S.reason==='angry'?'angry':'happy');
  $('#scState').textContent=here?'On your screen right now':!s.scroll_on?'Not watching':S.site?'Getting closer…':'Hiding, for now';$('#scBig').textContent=here?`${time(n)} of scrolling`:!s.scroll_on?'Scrollu is asleep':S.site?`Comes at ${many(s.scrollu_min,'minute')}`:'No scrolling. No Scrollu.';
  $('#scBar').style.width=Math.min(100,n/(s.angry_min*60)*100)+'%';$('#scToday').textContent=time(d.scroll_secs);$('#scWin').textContent=many(d.escape,'time');forms()}
-$('#invite').onclick=()=>{if(['worried','angry'].includes(S.reason))return toast('Scrollu is already here.');if(S.reason==='bed')return toast('It’s bedtime. Try tomorrow.');beast.p.mv=now;call('play',{what:'scrollu'});toast('Look at your taskbar. The pets will handle it.')};
+/* only a Mac needs to be asked before window titles can be read */
+if(MAC){$('#tagline').textContent='your little Dock friends';$('#auto').textContent='Match my Mac';$('#keys').textContent='Control + Option + D';$('#os').textContent='my Mac';
+ const look=()=>T.core.invoke('may_see',{ask:false}).then(ok=>$('#eyes').hidden=ok).catch(()=>{});look();setInterval(()=>{if(!document.hidden&&tab==='scrollu')look()},2000);$('#letSee').onclick=()=>T.core.invoke('may_see',{ask:true}).then(ok=>$('#eyes').hidden=ok).catch(()=>{})}
+$('#invite').onclick=()=>{if(['worried','angry'].includes(S.reason))return toast('Scrollu is already here.');if(S.reason==='bed')return toast('It’s bedtime. Try tomorrow.');beast.p.mv=now;call('play',{what:'scrollu'});toast(`Look ${MAC?'above your Dock':'at your taskbar'}. The pets will handle it.`)};
 
 /* ---------- garden ---------- */
 let G3=null,nightNow=null,nightBy=null;

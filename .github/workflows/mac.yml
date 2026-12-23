@@ -1,0 +1,41 @@
+# Builds the Mac app, because that cannot be done on Windows. It publishes nothing:
+# the files are downloaded, signed for the updater and released from the owner's computer.
+name: Mac app
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-build]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - run: npm test
+      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - name: Collect
+        run: |
+          V=$(node -p "require('./package.json').version"); B=src-tauri/target/universal-apple-darwin/release/bundle; mkdir out
+          cp $B/dmg/*.dmg out/minecraft_pets_${V}_mac.dmg
+          COPYFILE_DISABLE=1 tar -czf out/minecraft_pets_${V}_mac.app.tar.gz -C $B/macos minecraft_pets.app
+          lipo -archs $B/macos/minecraft_pets.app/Contents/MacOS/*
+          codesign --verify --deep --strict -v $B/macos/minecraft_pets.app
+      - name: Install it from the dmg and start it
+        run: |
+          hdiutil attach out/*.dmg -nobrowse -mountpoint /tmp/dmg; ls -la /tmp/dmg
+          cp -R /tmp/dmg/minecraft_pets.app /Applications/; hdiutil detach /tmp/dmg
+          open /Applications/minecraft_pets.app; sleep 25
+          mkdir shots; screencapture -x shots/screen.png || true
+          pgrep -fl minecraft_pets
+          cat "$HOME/Library/Application Support/app.minecraft-pets/minecraft_pets.json"
+          ls ~/Library/Logs/DiagnosticReports | grep -i minecraft && exit 1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: "out/*" , if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: "shots/*", if-no-files-found: ignore }

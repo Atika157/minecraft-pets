@@ -2,7 +2,7 @@
 // address, so this looks at where the site's name sits in the title, not at any word in it.
 // Titles are checked and forgotten. Nothing is written down.
 
-const BROWSERS: [&str; 10] = ["chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "arc", "zen", "chromium"];
+const BROWSERS: [&str; 11] = ["safari", "chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "arc", "zen", "chromium"];
 const BROWSER_NAMES: [&str; 10] = ["google chrome", "microsoft edge", "mozilla firefox", "firefox", "brave", "opera", "vivaldi", "arc", "zen browser", "chromium"];
 /// What a site may add after its own name, as in "Instagram photos and videos".
 const TAILS: [&str; 6] = ["photos and videos", "photo", "video", "videos", "reel", "reels"];
@@ -59,6 +59,9 @@ pub fn find(exe: &str, title: &str, sites: &[String]) -> Option<String> {
         if edge && p.len() > 1 && p.last().is_some_and(|l| l == "personal" || l == "work" || l.starts_with("profile ") || l == "inprivate") {
             p.pop();
         }
+    } else if p.len() > 2 && ["chrome", "msedge", "brave"].contains(&exe) && BROWSER_NAMES.contains(&p[p.len() - 2].as_str()) {
+        // on a Mac the profile comes last: "Instagram - Google Chrome - Atika"
+        p.truncate(p.len() - 2);
     }
     let first = plain(p.first()?);
     let last = plain(p.last()?);
@@ -122,6 +125,15 @@ mod tests {
         assert!(find("TikTok.exe", "TikTok", &s).is_some());
         assert_eq!(find("Code.exe", "instagram - minecraft_pets - Visual Studio Code", &s), None);
         assert_eq!(find("explorer.exe", "Instagram", &s), None);
+    }
+    #[test]
+    fn mac_titles_work_too() {
+        let s = crate::brain::default_sites();
+        assert!(find("Safari", "Instagram", &s).is_some());
+        assert!(find("chrome", "(2) Instagram - Google Chrome - Toffee", &s).is_some());
+        assert!(find("chrome", "Instagram - Google Chrome", &s).is_some());
+        assert_eq!(find("Safari", "Instagram marketing tips", &s), None);
+        assert_eq!(find("chrome", "Untitled document - Google Docs - Google Chrome - Toffee", &s), None);
     }
     #[test]
     fn typed_addresses_become_names() {

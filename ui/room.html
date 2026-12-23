@@ -9,7 +9,7 @@
 </head>
 <body>
 <aside>
- <div class="brand"><b>minecraft_pets</b><small>your little taskbar friends</small></div>
+ <div class="brand"><b>minecraft_pets</b><small id="tagline">your little taskbar friends</small></div>
  <nav role="tablist" aria-label="Pages">
   <button role="tab" data-tab="today" data-i="sun">Today</button>
   <button role="tab" data-tab="week" data-i="chart">This week</button>
@@ -97,6 +97,7 @@
    <dl><div><dt>Scrolling today</dt><dd id="scToday"></dd></div><div><dt>Chased away today</dt><dd id="scWin"></dd></div></dl>
    <button class="go" id="invite">Invite Scrollu over</button></div></div>
   <p class="hint">Scrollu turns up when you scroll for too long. Then the pets get angry, and after 10 minutes Scrollu eats the ground, one block a minute. Close the site and the pets chase Scrollu away. That earns 2 sparks.</p>
+  <div class="card row" id="eyes" hidden><span>Let the pets see window titles<br><small>Your Mac asks for this first. Without it, Scrollu can’t notice scrolling. Choose Allow, then switch on minecraft_pets.</small></span><button class="pill go" id="letSee">Allow</button></div>
   <h4>Rules for Scrollu</h4>
   <div class="card form"><label><span>Notice when I scroll</span><input type="checkbox" data-b="scroll_on"></label><label><span>Scrollu may walk onto my screen</span><input type="checkbox" data-b="scrollu_on"></label><label><span>Scrollu comes after</span><select data-n="scrollu_min" data-o="1,2,3,5,7,10" data-u="minutes"></select></label><label><span>Pets get angry after</span><select data-n="angry_min" data-o="3,5,7,10,15,20,30" data-u="minutes"></select></label><label><span>Show the ground<small>so Scrollu has something to eat</small></span><input type="checkbox" data-b="ground"></label></div>
   <h4>What feeds Scrollu</h4>
@@ -106,14 +107,14 @@
  <section data-page="settings" hidden>
   <header><h1>Settings</h1></header>
   <h4>Look</h4><div class="card form">
-   <div class="row"><span id="thL">Theme</span><span class="seg" id="theme" role="group" aria-labelledby="thL"><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="auto">Match Windows</button></span></div>
+   <div class="row"><span id="thL">Theme</span><span class="seg" id="theme" role="group" aria-labelledby="thL"><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="auto" id="auto">Match Windows</button></span></div>
    <div class="row"><span id="dyL">Colour</span><span class="dyes" id="dyes" role="group" aria-labelledby="dyL"><button data-c="berry" title="Berry" style="--x:#8a1c4a;--y:#64173c"></button><button data-c="rose" title="Rose" style="--x:#b83d68;--y:#8e2950"></button><button data-c="plum" title="Plum" style="--x:#6d3a8c;--y:#472262"></button><button data-c="sage" title="Sage" style="--x:#4c6f56;--y:#33503f"></button></span></div>
    <div class="row"><label for="size">Pet size</label><span class="size"><button class="pill" id="less" aria-label="Smaller pets">−</button><input type="range" id="size" min="60" max="200" step="10"><button class="pill" id="more" aria-label="Bigger pets">+</button><output id="sizeN" for="size"></output></span></div></div>
   <h4>Updates</h4><div class="card form">
    <div class="row"><p class="up"><b id="upT">Version</b><small id="upS" role="status"></small></p><button class="pill" id="upB">Check for updates</button></div>
    <label><span>Look for updates once a day</span><input type="checkbox" data-b="updates"></label></div>
-  <h4>On my screen</h4><div class="card form"><label><span>Show the ground</span><input type="checkbox" data-b="ground"></label><label><span>Little tricks and chatter</span><input type="checkbox" data-b="tricks"></label><label><span>Start with Windows</span><input type="checkbox" data-b="autostart"></label></div>
-  <p class="hint">Right-click any pet for the quick menu. Press Ctrl + Alt + D anywhere to log a glass. Everything stays in one small file on this computer.</p>
+  <h4>On my screen</h4><div class="card form"><label><span>Show the ground</span><input type="checkbox" data-b="ground"></label><label><span>Little tricks and chatter</span><input type="checkbox" data-b="tricks"></label><label><span>Start with <span id="os">Windows</span></span><input type="checkbox" data-b="autostart"></label></div>
+  <p class="hint">Right-click any pet for the quick menu. Press <span id="keys">Ctrl + Alt + D</span> anywhere to log a glass. Everything stays in one small file on this computer.</p>
  </section>
 </main>
 <button class="chip" id="chip" title="Go to the focus timer" hidden><i></i>Focus <b></b></button>

@@ -2,7 +2,7 @@
 //
 //   brain.rs   every rule: moods, timers, sparks, saving
 //   sites.rs   is this window title a scroll site?
-//   watch.rs   what Windows can tell us: idle time, front window, mouse
+//   watch.rs   what Windows or macOS can tell us: idle time, front window, mouse
 //   main.rs    two windows, the menu, and the one-second heartbeat
 //
 // "strip" is see-through and covers the screen above the taskbar. Clicks fall straight
@@ -144,7 +144,12 @@ fn open_menu(app: AppHandle) {
 async fn open_room(app: AppHandle, tab: Option<String>) {
     show_room(&app, tab);
 }
-/// None means "whatever Windows uses".
+/// Macs ask before an app may read window titles, which is how scrolling is noticed.
+#[tauri::command]
+fn may_see(ask: bool) -> bool {
+    watch::may_see(ask)
+}
+/// None means "whatever the computer uses".
 fn theme(app: &AppHandle) -> Option<Theme> {
     match brain(app).saved.settings.theme.as_str() {
         "dark" => Some(Theme::Dark),
@@ -213,7 +218,15 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
             || {},
         )
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    // on Windows the installer reopens the app; a Mac has already swapped it, so start again
+    #[cfg(target_os = "macos")]
+    {
+        brain(&app).save();
+        app.restart();
+    }
+    #[cfg(not(target_os = "macos"))]
+    Ok(())
 }
 /// Looks soon after starting and then once a day, unless that is switched off.
 fn look_for_updates(app: AppHandle) {
@@ -343,6 +356,10 @@ fn follow_mouse(app: AppHandle) {
             };
         }
         let (Some(m), Some((w, p, k))) = (watch::mouse(), &place) else { continue };
+        // a Mac gives the mouse in points, Windows in pixels
+        #[cfg(target_os = "macos")]
+        let (x, y) = (f64::from(m.0) - f64::from(p.x) / *k, f64::from(m.1) - f64::from(p.y) / *k);
+        #[cfg(not(target_os = "macos"))]
         let (x, y) = (f64::from(m.0 - p.x) / *k, f64::from(m.1 - p.y) / *k);
         let s = shared(&app);
         let on = s.held.load(Ordering::Relaxed) || s.hits.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|r| x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3]);
@@ -422,7 +439,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![get_state, deed, settings, hush, play, hits, open_menu, open_room, update_info, check_update, install_update])
+        .invoke_handler(tauri::generate_handler![get_state, deed, settings, hush, play, hits, open_menu, open_room, may_see, update_info, check_update, install_update])
         .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
         .setup(|app| {
             let h = app.handle().clone();
@@ -443,6 +460,8 @@ fn main() {
             place_strip(&h);
             if let Some(w) = app.get_webview_window("strip") {
                 let _ = w.set_ignore_cursor_events(true);
+                #[cfg(target_os = "macos")]
+                let _ = w.set_visible_on_all_workspaces(true);
             }
             show_strip(&h);
             if first {
@@ -457,7 +476,14 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("minecraft_pets could not start")
-        .run(|_, e| {
+        .run(|_app, e| {
+            #[cfg(target_os = "macos")]
+            match &e {
+                // a click on the Dock icon
+                tauri::RunEvent::Reopen { .. } => show_room(_app, None),
+                tauri::RunEvent::Exit => brain(_app).save(),
+                _ => {}
+            }
             // closing the room must not close the pets
             if let tauri::RunEvent::ExitRequested { api, code: None, .. } = e {
                 api.prevent_exit();
