@@ -14,6 +14,7 @@
 // Time is always passed in (`Clock`), so the tests can live through a whole day in a moment.
 
 use serde::{Deserialize, Serialize};
+use crate::watch::Blind;
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
 pub const PETS: [&str; 5] = ["toffee", "rani", "panda", "foxi", "malai"];
@@ -114,7 +115,9 @@ impl Settings {
             *t = (t.0.min(23), t.1.min(59));
         }
         self.sites = self.sites.iter().map(|s| crate::sites::tidy(s)).filter(|s| !s.is_empty()).collect();
-        self.sites.dedup();
+        // "https://instagram.com" and "instagram" are the same place
+        let mut seen = vec![];
+        self.sites.retain(|s| !seen.contains(s) && { seen.push(s.clone()); true });
         self.garden.retain(|k, p| k.len() < 12 && p.0.abs() <= 40.0 && p.1.abs() <= 40.0);
         while self.garden.len() > 80 {
             self.garden.pop_last();
@@ -153,6 +156,12 @@ pub struct Saved {
 pub struct Snapshot {
     pub reason: &'static str,
     pub hidden: bool,
+    /// the person chose "Hide the pets"
+    pub put_away: bool,
+    /// a browser is open that we may not look into (macOS)
+    pub blind: Option<Blind>,
+    /// what "undo" would take back
+    pub undo: Option<&'static str>,
     pub quiet: bool,
     pub site: Option<String>,
     pub scroll_secs: u64,
@@ -203,7 +212,20 @@ pub struct Brain {
     site: Option<String>,
     focus_end: i64,
     pub dirty: bool,
+    pub put_away: bool,
+    undo: Option<Undo>,
 }
+/// Everything one press changed, so a wrong press can be taken back.
+struct Undo {
+    kind: &'static str,
+    at: i64,
+    /// did it earn sparks, or was the daily limit reached?
+    paid: bool,
+    last_water: i64,
+    last_glass: i64,
+    sitting: u64,
+}
+const UNDO_FOR: i64 = 10 * 60;
 
 impl Brain {
     pub fn load(path: PathBuf, c: &Clock) -> Self {
@@ -222,7 +244,7 @@ impl Brain {
         saved.settings.tidy(n);
         // the hours the app was closed are not hours without water
         saved.last_water = c.now;
-        let mut b = Brain { saved, path, reason: "happy", hidden: false, last: c.now, screen: 0, sitting: 0, scroll: 0, off: 0, escaped: false, site: None, focus_end: 0, dirty: true };
+        let mut b = Brain { saved, path, reason: "happy", hidden: false, last: c.now, screen: 0, sitting: 0, scroll: 0, off: 0, escaped: false, site: None, focus_end: 0, dirty: true, put_away: false, undo: None };
         b.new_day(c);
         b
     }
@@ -245,6 +267,9 @@ impl Brain {
         Snapshot {
             reason: self.reason,
             hidden: self.hidden,
+            put_away: self.put_away,
+            blind: if self.saved.settings.scroll_on { crate::watch::blind() } else { None },
+            undo: self.can_undo(c),
             quiet: self.quiet(c),
             site: self.site.clone(),
             scroll_secs: self.scroll,
@@ -287,6 +312,7 @@ impl Brain {
         }
         let mut old = std::mem::take(&mut self.saved.today);
         old.events.clear();
+        self.undo = None; // yesterday is finished
         if !old.date.is_empty() {
             self.saved.history.push(old);
             let n = self.saved.history.len();
@@ -322,9 +348,11 @@ impl Brain {
         if (0..GLASS_GAP).contains(&since) {
             return "again";
         }
+        let old = self.remember("water", c);
         self.saved.last_glass = c.now;
         self.saved.last_water = c.now;
         let k = self.deed("water");
+        self.undo = Some(old);
         self.feel(c, 0);
         k
     }
@@ -338,10 +366,48 @@ impl Brain {
     }
     pub fn stretch(&mut self, c: &Clock) -> &'static str {
         self.new_day(c);
+        let old = self.remember("stretch", c);
         let k = if self.sitting >= 20 * 60 { self.deed("stretch") } else { "rest" };
+        if k == "stretch" {
+            self.undo = Some(old);
+        }
         self.sitting = 0;
         self.feel(c, 0);
         k
+    }
+    fn remember(&self, kind: &'static str, c: &Clock) -> Undo {
+        let t = &self.saved.today;
+        let paid = if kind == "water" { t.water < 8 } else { t.stretch < 3 };
+        Undo { kind, at: c.now, paid, last_water: self.saved.last_water, last_glass: self.saved.last_glass, sitting: self.sitting }
+    }
+    fn can_undo(&self, c: &Clock) -> Option<&'static str> {
+        self.undo.as_ref().filter(|u| (0..UNDO_FOR).contains(&(c.now - u.at))).map(|u| u.kind)
+    }
+    /// Takes back the last glass or stretch: the count, the flower, the sparks and the timer.
+    pub fn undo(&mut self, c: &Clock) -> &'static str {
+        self.new_day(c);
+        if self.can_undo(c).is_none() {
+            return "nothing";
+        }
+        let Some(u) = self.undo.take() else { return "nothing" };
+        let t = &mut self.saved.today;
+        let (n, worth) = if u.kind == "water" { (&mut t.water, 1) } else { (&mut t.stretch, 2) };
+        *n = n.saturating_sub(1);
+        if let Some(i) = t.events.iter().rposition(|e| e.1 == u.kind) {
+            t.events.remove(i);
+        }
+        // sparks earned since then for something else stay; past the daily limit there were none
+        self.saved.sparks = self.saved.sparks.saturating_sub(worth * u32::from(u.paid));
+        if u.kind == "water" {
+            (self.saved.last_water, self.saved.last_glass) = (u.last_water, u.last_glass);
+        } else {
+            self.sitting += u.sitting;
+        }
+        let n = self.saved.sparks;
+        self.saved.settings.tidy(n);
+        self.dirty = true;
+        self.feel(c, 0);
+        "undone"
     }
     /// Starts a focus block, or stops the one that is running.
     pub fn focus(&mut self, c: &Clock) -> bool {
@@ -521,6 +587,43 @@ mod tests {
         assert_eq!((l.b.saved.today.water, l.b.saved.sparks), (1, 1));
         l.c.now += GLASS_GAP;
         assert_eq!(l.b.drink(&l.c), "water");
+    }
+    #[test]
+    fn a_wrong_press_can_be_taken_back_once() {
+        let mut l = Life::at(12, 0);
+        l.live(30 * 60, work());
+        let thirst = l.b.saved.last_water;
+        l.b.drink(&l.c);
+        assert_eq!(l.b.snapshot(&l.c).undo, Some("water"));
+        assert_eq!(l.b.undo(&l.c), "undone");
+        assert_eq!((l.b.saved.today.water, l.b.saved.sparks, l.b.saved.last_water), (0, 0, thirst));
+        assert!(l.b.saved.today.events.is_empty());
+        assert_eq!(l.b.undo(&l.c), "nothing");
+        assert_eq!(l.b.drink(&l.c), "water", "and the real glass still counts");
+        l.live(11 * 60, work());
+        assert_eq!(l.b.undo(&l.c), "nothing", "too late");
+    }
+    #[test]
+    fn undo_only_takes_back_what_was_paid() {
+        let mut l = Life::at(12, 0);
+        for _ in 0..9 { l.c.now += GLASS_GAP; l.b.drink(&l.c); }
+        assert_eq!(l.b.saved.sparks, 8);
+        l.b.undo(&l.c);
+        assert_eq!((l.b.saved.today.water, l.b.saved.sparks), (8, 8), "the ninth glass earned nothing");
+        l.live(21 * 60, work());
+        let before = l.b.saved.sparks;
+        l.b.stretch(&l.c);
+        l.b.undo(&l.c);
+        assert_eq!((l.b.saved.today.stretch, l.b.saved.sparks), (0, before));
+        assert!(l.b.sitting >= 20 * 60, "the stretch timer goes on where it was");
+    }
+    #[test]
+    fn the_same_site_is_listed_once() {
+        let mut l = Life::at(12, 0);
+        let mut s = l.b.saved.settings.clone();
+        s.sites = ["instagram", "x", "https://www.instagram.com/reels", "X.com"].map(String::from).to_vec();
+        l.b.change(&l.c, s);
+        assert_eq!(l.b.saved.settings.sites, ["instagram", "x"]);
     }
     #[test]
     fn a_film_is_never_an_eye_break() {

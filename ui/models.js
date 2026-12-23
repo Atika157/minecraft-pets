@@ -2,6 +2,9 @@
 /* Every minecraft_pets character, prop and power, made of little boxes. Reviewed on their own models page. */
 /* ---------- box helpers ---------- */
 const geo=new THREE.BoxGeometry(1,1,1),mats={};
+/* the pictures are drawn once and are tiny. Without this, Safari's engine gives every one of them
+   a surface on the graphics card: 300 of them, about 20 MB */
+const SOFT={willReadFrequently:true};
 const mat=(c,glow)=>mats[c+!!glow]||(mats[c+!!glow]=glow?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c}));
 /* B(parent, x, bottom y, z, width, height, depth, colour, glow) */
 function B(g,x,y,z,w,h,d,c,glow){const m=new THREE.Mesh(geo,mat(c,glow));m.scale.set(w,h,d);m.position.set(x,y+h/2,z);g.add(m);return m}
@@ -45,7 +48,7 @@ const rnd=(x,y,s)=>{let h=Math.imul(Math.round(x*8)+7919,0x27d4eb2d)^Math.imul(M
 const dot=(c,x,y,f)=>{c.fillStyle=f;c.fillRect(x,y,1,1)};
 const fillPx=(c,w,h,f)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++)dot(c,x,y,f(x,y))};
 const texs={};
-function tex(key,w,h,draw){if(texs[key])return texs[key];const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return texs[key]=t}
+function tex(key,w,h,draw){if(texs[key])return texs[key];const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d',SOFT),w,h);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return texs[key]=t}
 const speck=(a,b,s)=>(c,w,h)=>fillPx(c,w,h,(x,y)=>rnd(x,y,s)<.22?b:a);
 /* T(parent, centre, size, [colour, speckle], faces, list) ; every side has its own shade */
 const geoS=new THREE.BoxGeometry(1,1,1);{const a=[];[.92,.85,1.06,.63,1,.78].forEach(l=>{for(let i=0;i<4;i++)a.push(l,l,l)});geoS.setAttribute('color',new THREE.Float32BufferAttribute(a,3))}
@@ -281,7 +284,7 @@ function lantern(parent){const g=G(parent),L=[],T1='#1f8f96',T2='#17757c',Z='#e0
  /* star lattice in every window */
  [0,1,2,3].forEach(k=>{const c=[[0,-1],[1,0],[0,1],[-1,0]][k];[[0,4.6,1.2,1.2],[0,6,.5,1.7],[0,3.2,.5,1.7],[1.35,4.6,1.6,.5],[-1.35,4.6,1.6,.5]].forEach(([u,y,w,h])=>c[0]?add(c[0]*2.65,y,u,.4,h,w,Z):add(u,y,c[1]*2.65,w,h,.4,Z))});
  cubes(g,L);const panes=[];[['#ffd98a','#5d7f86',4.6,5.2],['#fff3c4','#7b979c',2.4,3.2]].forEach(([on,off,w,h],i)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:off}));m.scale.set(w,h,w);m.position.y=4.6;g.add(m);panes.push([m.material,on,off])});
- const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,2,32,32,32);q.addColorStop(0,'rgba(255,214,120,.75)');q.addColorStop(.4,'rgba(255,190,90,.28)');q.addColorStop(1,'rgba(255,180,80,0)');x.fillStyle=q;x.fillRect(0,0,64,64);
+ const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d',SOFT),q=x.createRadialGradient(32,32,2,32,32,32);q.addColorStop(0,'rgba(255,214,120,.75)');q.addColorStop(.4,'rgba(255,190,90,.28)');q.addColorStop(1,'rgba(255,180,80,0)');x.fillStyle=q;x.fillRect(0,0,64,64);
  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));halo.position.set(0,5,4);halo.scale.setScalar(26);g.add(halo);const bulb=new THREE.PointLight('#ffb45a',0,46);bulb.position.set(0,7,5);g.add(bulb);
  g.light=on=>{g.on=on;panes.forEach(([m,a,b])=>m.color.set(on?a:b));halo.visible=on;bulb.intensity=on?1.1:0};
  g.flicker=t=>{if(g.on){const f=1+Math.sin(t*7)*.03+Math.sin(t*17)*.02;halo.scale.setScalar(26*f);bulb.intensity=1.1*f}};g.light(false);return g}
@@ -428,7 +431,7 @@ const sheetT=new THREE.CanvasTexture(sheet);sheetT.magFilter=sheetT.minFilter=TH
 const GLUE=[new THREE.MeshLambertMaterial({vertexColors:true}),new THREE.MeshBasicMaterial({vertexColors:true}),new THREE.MeshBasicMaterial({vertexColors:true,map:sheetT})];
 let glueOn=true,penX=0,penY=0,rowH=0;
 function spot(t){let a=spots.get(t);if(a!==undefined)return a;const c=t.image,w=c.width+6,h=c.height+6;if(penX+w>SHEET){penX=0;penY+=rowH;rowH=0}
- if(penY+h>SHEET)a=null;else{a=[penX+3,penY+3,w-6,h-6];const x=sheet.getContext('2d');/* a border of the same colours, so neighbours never show at the edges */for(let d=3;d>=0;d--)[[-d,-d],[d,-d],[-d,d],[d,d],[-d,0],[d,0],[0,-d],[0,d]].forEach(([i,j])=>x.drawImage(c,a[0]+i,a[1]+j));penX+=w;rowH=Math.max(rowH,h);sheetT.needsUpdate=true}spots.set(t,a);return a}
+ if(penY+h>SHEET)a=null;else{a=[penX+3,penY+3,w-6,h-6];const x=sheet.getContext('2d',SOFT);/* a border of the same colours, so neighbours never show at the edges */for(let d=3;d>=0;d--)[[-d,-d],[d,-d],[-d,d],[d,d],[-d,0],[d,0],[0,-d],[0,d]].forEach(([i,j])=>x.drawImage(c,a[0]+i,a[1]+j));penX+=w;rowH=Math.max(rowH,h);sheetT.needsUpdate=true}spots.set(t,a);return a}
 /* 0 = lit, 1 = glowing, 2 = has pictures, -1 = leave it alone */
 function kind(o){const m=[].concat(o.material);if(o.geometry!==geo&&o.geometry!==geoS||o.children.length||!o.visible||m.some(q=>q.transparent||q.side))return -1;if(m[0].map)return m.every(q=>q.map&&spot(q.map))?2:-1;return m[0].isMeshBasicMaterial?1:0}
 function glue(root,parts){if(!glueOn)return;const keep=new Set(),find=o=>{if(!o||typeof o!=='object'||keep.has(o))return;keep.add(o);if(!o.isObject3D)Object.values(o).forEach(find)};find(parts);
@@ -443,6 +446,8 @@ function glue(root,parts){if(!glueOn)return;const keep=new Set(),find=o=>{if(!o|
    L.forEach(o=>{g.remove(o);[].concat(o.material).forEach(m=>m.map&&m.dispose())});
    const q=new THREE.BufferGeometry(),set=(n,a,z)=>q.setAttribute(n,new THREE.Float32BufferAttribute(a,z));set('position',pos,3);set('normal',nor,3);set('color',col,3);if(b===2)set('uv',uv,2);q.setIndex(idx);const m=new THREE.Mesh(q,GLUE[b]);m.glued=true;g.add(m)})}}
 const unglue=g=>g.traverse(o=>{if(o.glued)o.geometry.dispose()});
+/* a model nobody will see again: taking it out of the scene alone would leave its shape in memory */
+const scrap=g=>{unglue(g);if(g.parent)g.parent.remove(g)};
 function make(parent,id,mood='happy'){const p={id,mood,g:G(parent),mv:null,seed:Math.random()*9};
  p.set=m=>{p.mood=m;if(p.in){unglue(p.in);p.g.remove(p.in)}p.in=G(p.g);p.p=PETS[id](p.in,m,p.look==null?p.fit||0:p.look);if(m==='angry'&&MAD[id]){const a=p.mad=G(p.p.head||p.in,...MAD[id]);[-1,1].forEach(x=>[-1,1].forEach(y=>{B(a,x*1.1,y*.55-.25,0,1.4,.5,.4,'#ff3b4e',true);B(a,x*.55,y*1.1-.7,0,.5,1.4,.4,'#ff3b4e',true)}))}else p.mad=null;glue(p.in,p.p)};p.set(mood);return p}
 const standUp=q=>{q.neck.position.set(0,10.2,6);q.tail.position.set(0,8,-5.6)};
@@ -466,7 +471,8 @@ function pose(p,t,walk){const i=p.in,m=p.mood,s=t*(m==='party'?7:m==='asleep'?1.
  notes(p,t);if(p.pw)powerStep(p,t)}
 
 /* ---------- drawing: one 3D renderer shared by every canvas ---------- */
-const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+/* a sharp screen does not need smoothing, which takes four times the memory */
+const R=new THREE.WebGLRenderer({antialias:(devicePixelRatio||1)<2,alpha:true,powerPreference:'low-power'});
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function scene(){const s=new THREE.Scene();s.amb=new THREE.AmbientLight('#ffffff',.66);s.add(s.amb);s.sun=new THREE.DirectionalLight('#fff3dc',.52);s.sun.position.set(-7,12,14);s.add(s.sun);return s}
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,400);

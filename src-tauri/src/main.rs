@@ -2,10 +2,11 @@
 //
 //   brain.rs   every rule: moods, timers, sparks, saving
 //   sites.rs   is this window title a scroll site?
-//   watch.rs   what Windows or macOS can tell us: idle time, front window, mouse
+//   watch.rs   what the computer can tell us: idle time, front window, mouse
+//   mac.rs     the same for macOS, and asking a browser which site is open
 //   main.rs    two windows, the menu, and the one-second heartbeat
 //
-// "strip" is see-through and covers the screen above the taskbar. Clicks fall straight
+// "strip" is see-through and covers the screen above the taskbar or Dock. Clicks fall straight
 // through it except while the mouse is on a pet. "room" is the one normal window.
 // Everything is saved in minecraft_pets.json on this computer. The only thing
 // that goes online is the look for a new version on GitHub (updates, below).
@@ -38,7 +39,8 @@ struct Shared {
     /// where the pets are, in window pixels: left, top, width, height
     hits: Mutex<Vec<[f64; 4]>>,
     held: AtomicBool,
-    put_away: AtomicBool,
+    /// asleep pets do not watch the mouse
+    asleep: AtomicBool,
     /// a newer version that is waiting, if we know of one
     newer: Mutex<Option<String>>,
 }
@@ -72,6 +74,7 @@ fn act(app: &AppHandle, f: impl FnOnce(&mut Brain, &Clock) -> &'static str) {
     };
     let _ = app.emit("cheer", cheer);
     tell(app);
+    fresh_menu(app);
 }
 
 // ---------- what the two windows can ask for ----------
@@ -87,8 +90,14 @@ fn deed(app: AppHandle, kind: String) {
         "eye" => act(&app, |b, c| b.eye_break(c)),
         "stretch" => act(&app, |b, c| b.stretch(c)),
         "focus" => act(&app, |b, c| if b.focus(c) { "focus-on" } else { "focus-off" }),
+        "undo" => act(&app, |b, c| b.undo(c)),
         _ => {}
     }
+}
+/// macOS only: lets the system ask whether we may see which site a browser has open.
+#[tauri::command]
+fn ask_to_see() {
+    watch::ask_to_see();
 }
 #[tauri::command]
 fn settings(app: AppHandle, new: Settings) {
@@ -144,11 +153,6 @@ fn open_menu(app: AppHandle) {
 async fn open_room(app: AppHandle, tab: Option<String>) {
     show_room(&app, tab);
 }
-/// Macs ask before an app may read window titles, which is how scrolling is noticed.
-#[tauri::command]
-fn may_see(ask: bool) -> bool {
-    watch::may_see(ask)
-}
 /// None means "whatever the computer uses".
 fn theme(app: &AppHandle) -> Option<Theme> {
     match brain(app).saved.settings.theme.as_str() {
@@ -168,13 +172,30 @@ fn show_room(app: &AppHandle, tab: Option<String>) {
         return;
     }
     let url = format!("room.html#{}", tab.unwrap_or_else(|| "today".into()));
-    let _ = WebviewWindowBuilder::new(app, "room", WebviewUrl::App(url.into()))
+    let room = WebviewWindowBuilder::new(app, "room", WebviewUrl::App(url.into()))
         .title("minecraft_pets")
         .inner_size(1040.0, 760.0)
         .min_inner_size(720.0, 540.0)
         .center()
-        .theme(theme(app))
-        .build();
+        .theme(theme(app));
+    // on a Mac the sidebar runs up behind the window buttons, and there is a Dock icon
+    // for as long as the window is open
+    #[cfg(target_os = "macos")]
+    let room = {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+        room.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true)
+    };
+    let _made = room.build();
+    #[cfg(target_os = "macos")]
+    if let Ok(w) = _made {
+        let _ = w.set_focus();
+        let a = app.clone();
+        w.on_window_event(move |e| {
+            if matches!(e, tauri::WindowEvent::Destroyed) {
+                let _ = a.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
+        });
+    }
 }
 
 // ---------- updates: from GitHub, and only if they carry our signature ----------
@@ -189,9 +210,14 @@ fn update_info(app: AppHandle) -> News {
     let ready = shared(&app).newer.lock().unwrap_or_else(|e| e.into_inner()).clone();
     News { now: app.package_info().version.to_string(), ready }
 }
+/// "no-build" is not a broken connection: that release simply has nothing for this computer.
+fn why(e: tauri_plugin_updater::Error) -> String {
+    use tauri_plugin_updater::Error::{TargetNotFound, TargetsNotFound};
+    if matches!(e, TargetNotFound(_) | TargetsNotFound(_)) { "no-build".into() } else { e.to_string() }
+}
 #[tauri::command]
 async fn check_update(app: AppHandle) -> Result<News, String> {
-    let found = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    let found = app.updater().map_err(|e| e.to_string())?.check().await.map_err(why)?;
     *shared(&app).newer.lock().unwrap_or_else(|e| e.into_inner()) = found.map(|u| u.version);
     let news = update_info(app.clone());
     let _ = app.emit("update", news.clone());
@@ -219,14 +245,9 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
         )
         .await
         .map_err(|e| e.to_string())?;
-    // on Windows the installer reopens the app; a Mac has already swapped it, so start again
-    #[cfg(target_os = "macos")]
-    {
-        brain(&app).save();
-        app.restart();
-    }
-    #[cfg(not(target_os = "macos"))]
-    Ok(())
+    // the Windows installer has closed us by now; everywhere else we open the new one ourselves
+    brain(&app).save();
+    app.restart()
 }
 /// Looks soon after starting and then once a day, unless that is switched off.
 fn look_for_updates(app: AppHandle) {
@@ -250,7 +271,9 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str, on: bool| MenuItem::with_id(app, id, text, on, None::<&str>);
     let out = |p: &str| s.settings.pets.iter().any(|x| x == p);
     let line = || PredefinedMenuItem::separator(app);
-    let focus = if s.focus_left > 0 { format!("Stop focus ({} min left)", (s.focus_left + 59) / 60) } else { format!("Start a {} minute focus", s.settings.focus_min) };
+    // a time, not "12 min left": the tray menu is not redrawn every minute
+    let end = || (chrono::Local::now() + chrono::Duration::seconds(s.focus_left)).format("%H:%M").to_string();
+    let focus = if s.focus_left > 0 { format!("Stop focus (until {})", end()) } else { format!("Start a {} minute focus", s.settings.focus_min) };
     let play = Submenu::with_items(app, "Play", true, &[
         &item("play:ball", "Throw Toffee a ball", out("toffee"))?,
         &item("play:nap", "Toffee's nap time", out("toffee"))?,
@@ -266,7 +289,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("hush:1440", "Until tomorrow", true)?,
         &item("hush:0", "Turn reminders back on", s.quiet)?,
     ])?;
-    let away = shared(app).put_away.load(Ordering::Relaxed);
+    let away = s.put_away;
     let m = Menu::with_items(app, &[
         &MenuItem::with_id(app, "water", "I drank water", true, Some(WATER_KEYS))?,
         &item("look", "Rest my eyes (20 seconds)", !away)?,
@@ -280,6 +303,10 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("away", if away { "Bring the pets back" } else { "Hide the pets" }, true)?,
         &item("quit", "Quit", true)?,
     ])?;
+    if let Some(kind) = s.undo {
+        let what = if kind == "water" { "Undo the last glass" } else { "Undo the last stretch" };
+        m.insert(&item("undo", what, true)?, 4)?;
+    }
     let newer = shared(app).newer.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if let Some(v) = newer {
         m.prepend_items(&[&item("update", &format!("Update to version {v}"), true)?, &line()?])?;
@@ -293,13 +320,17 @@ fn fresh_menu(app: &AppHandle) {
 }
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
-        "water" | "stretch" | "focus" => deed(app.clone(), id.into()),
+        "water" | "stretch" | "focus" | "undo" => deed(app.clone(), id.into()),
         "look" => play(app.clone(), "look".into()),
         "room" => show_room(app, None),
         "update" => show_room(app, Some("settings".into())),
         "away" => {
-            shared(app).put_away.fetch_xor(true, Ordering::Relaxed);
+            {
+                let mut b = brain(app);
+                b.put_away = !b.put_away;
+            }
             show_strip(app);
+            tell(app);
         }
         "quit" => {
             brain(app).save();
@@ -320,7 +351,10 @@ fn on_menu(app: &AppHandle, id: &str) {
 
 fn show_strip(app: &AppHandle) {
     let Some(w) = app.get_webview_window("strip") else { return };
-    let hide = shared(app).put_away.load(Ordering::Relaxed) || brain(app).hidden;
+    let hide = {
+        let b = brain(app);
+        b.put_away || b.hidden
+    };
     if w.is_visible().unwrap_or(false) == hide {
         let _ = if hide { w.hide() } else { w.show() };
         let _ = app.emit_to("strip", "seen", !hide);
@@ -339,12 +373,13 @@ fn place_strip(app: &AppHandle) {
 }
 /// Clicks fall through the strip, except while the mouse is on a pet or holding one.
 fn follow_mouse(app: AppHandle) {
-    let (mut solid, mut last, mut n) = (None, (0, 0), 0u32);
-    let mut place = None; // where the strip is; looked up twice a second, not every time
+    let (mut solid, mut last, mut n) = (None, (0.0, 0.0), 0u32);
+    let mut place = None; // where the strip is; looked up once a second, not every time
+    let mut near = true; // far from every pet there is no hurry
     loop {
-        thread::sleep(Duration::from_millis(33));
+        thread::sleep(Duration::from_millis(if near { 33 } else { 80 }));
         n = n.wrapping_add(1);
-        if place.is_none() || n % 15 == 0 {
+        if place.is_none() || n % if near { 30 } else { 12 } == 0 {
             let Some(w) = app.get_webview_window("strip") else { return };
             if !w.is_visible().unwrap_or(false) {
                 thread::sleep(Duration::from_millis(400));
@@ -355,19 +390,19 @@ fn follow_mouse(app: AppHandle) {
                 _ => None,
             };
         }
-        let (Some(m), Some((w, p, k))) = (watch::mouse(), &place) else { continue };
-        // a Mac gives the mouse in points, Windows in pixels
-        #[cfg(target_os = "macos")]
-        let (x, y) = (f64::from(m.0) - f64::from(p.x) / *k, f64::from(m.1) - f64::from(p.y) / *k);
-        #[cfg(not(target_os = "macos"))]
-        let (x, y) = (f64::from(m.0 - p.x) / *k, f64::from(m.1 - p.y) / *k);
+        let (Some(m), Some((w, p, k))) = (place.as_ref().and_then(|(_, _, k)| watch::mouse(*k)), &place) else { continue };
+        let (x, y) = ((m.0 - f64::from(p.x)) / *k, (m.1 - f64::from(p.y)) / *k);
         let s = shared(&app);
-        let on = s.held.load(Ordering::Relaxed) || s.hits.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|r| x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3]);
+        let held = s.held.load(Ordering::Relaxed);
+        let within = |m: f64| s.hits.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|r| x >= r[0] - m && y >= r[1] - m && x <= r[0] + r[2] + m && y <= r[1] + r[3] + m);
+        let on = held || within(0.0);
+        near = on || within(160.0);
         if solid != Some(on) && w.set_ignore_cursor_events(!on).is_ok() {
             solid = Some(on);
         }
-        if m != last && n % 3 == 0 {
-            last = m;
+        // they turn their heads slowly: small moves and quick repeats would change nothing
+        if n % 3 == 0 && (x - last.0).abs() >= 12.0 && !s.asleep.load(Ordering::Relaxed) {
+            last = (x, y);
             let _ = app.emit_to("strip", "mouse", (x, y));
         }
     }
@@ -377,12 +412,18 @@ fn heartbeat(app: AppHandle) {
     loop {
         thread::sleep(Duration::from_secs(1));
         n = n.wrapping_add(1);
-        let sites = brain(&app).saved.settings.sites.clone();
-        let front = watch::front();
+        let (sites, watching) = {
+            let s = &brain(&app).saved.settings;
+            (s.sites.clone(), s.scroll_on)
+        };
+        let front = watch::front(watching);
         let seen = Seen {
             idle: watch::idle(),
             full: front.as_ref().is_some_and(|f| f.full),
-            site: front.and_then(|f| sites::find(&f.exe, &f.title, &sites)),
+            site: front.and_then(|f| match &f.url {
+                Some(u) => sites::find_url(u, &sites),
+                None => sites::find(&f.exe, &f.title, &sites),
+            }),
         };
         let c = Clock::real();
         let (cheer, key) = {
@@ -393,7 +434,7 @@ fn heartbeat(app: AppHandle) {
                 b.save();
             }
             let s = b.snapshot(&c);
-            let key = format!("{} {} {} {:?} {} {}", s.reason, s.hidden, s.quiet, s.site, s.eaten, s.today.date);
+            let key = format!("{} {} {} {:?} {} {} {} {:?} {:?}", s.reason, s.hidden, s.quiet, s.site, s.eaten, s.today.date, s.focus_left > 0, s.undo, s.blind);
             (kind.map(|kind| Cheer { kind, before, state: s }), key)
         };
         if let Some(x) = cheer {
@@ -407,6 +448,7 @@ fn heartbeat(app: AppHandle) {
             told = key;
             tell(&app);
         }
+        shared(&app).asleep.store(matches!(brain(&app).reason, "away" | "bed"), Ordering::Relaxed);
         show_strip(&app);
         if n % 5 == 0 {
             place_strip(&app);
@@ -439,7 +481,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![get_state, deed, settings, hush, play, hits, open_menu, open_room, may_see, update_info, check_update, install_update])
+        .invoke_handler(tauri::generate_handler![get_state, ask_to_see, deed, settings, hush, play, hits, open_menu, open_room, update_info, check_update, install_update])
         .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
         .setup(|app| {
             let h = app.handle().clone();
@@ -448,12 +490,15 @@ fn main() {
             let first = !path.exists();
             let mut b = Brain::load(path, &Clock::real());
             b.save();
-            app.manage(Shared { brain: Mutex::new(b), hits: Mutex::default(), held: AtomicBool::new(false), put_away: AtomicBool::new(false), newer: Mutex::default() });
+            app.manage(Shared { brain: Mutex::new(b), hits: Mutex::default(), held: AtomicBool::new(false), asleep: AtomicBool::new(false), newer: Mutex::default() });
             debug_assert_eq!(PETS.len(), 5);
             // if another app already owns the keys, minecraft_pets simply goes without them
             let _ = app.global_shortcut().register(WATER_KEYS);
             let mut tray = TrayIconBuilder::with_id("minecraft_pets").tooltip("minecraft_pets").menu(&menu(&h)?).show_menu_on_left_click(true);
-            if let Some(i) = app.default_window_icon() {
+            if cfg!(target_os = "macos") {
+                // black on clear: the Mac colours it to suit the menu bar
+                tray = tray.icon_templated(tauri::include_image!("icons/menubar.png"));
+            } else if let Some(i) = app.default_window_icon() {
                 tray = tray.icon(i.clone());
             }
             tray.build(app)?;
@@ -461,7 +506,7 @@ fn main() {
             if let Some(w) = app.get_webview_window("strip") {
                 let _ = w.set_ignore_cursor_events(true);
                 #[cfg(target_os = "macos")]
-                let _ = w.set_visible_on_all_workspaces(true);
+                watch::settle(w.ns_window()?);
             }
             show_strip(&h);
             if first {
@@ -476,17 +521,13 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("minecraft_pets could not start")
-        .run(|_app, e| {
-            #[cfg(target_os = "macos")]
-            match &e {
-                // a click on the Dock icon
-                tauri::RunEvent::Reopen { .. } => show_room(_app, None),
-                tauri::RunEvent::Exit => brain(_app).save(),
-                _ => {}
-            }
+        .run(|_app, e| match e {
             // closing the room must not close the pets
-            if let tauri::RunEvent::ExitRequested { api, code: None, .. } = e {
-                api.prevent_exit();
-            }
+            tauri::RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            // however we stop (Quit, Cmd+Q, logging out), nothing is lost
+            tauri::RunEvent::Exit => brain(_app).save(),
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => show_room(_app, None),
+            _ => {}
         });
 }

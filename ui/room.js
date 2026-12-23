@@ -3,32 +3,36 @@
 {
 const T=window.__TAURI__,call=(c,a)=>T.core.invoke(c,a).catch(e=>console.warn(c,e)),on=(n,f)=>T.event.listen(n,e=>f(e.payload));
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],pick=a=>a[Math.floor(Math.random()*a.length)];
+if(MAC){$('#tagline').textContent='your little Dock friends';$('#auto').textContent='Match my Mac';$('#keys').textContent='Control + Option + D';$('#os').textContent='my Mac'}
 $$('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.i)));$$('button[title]').forEach(b=>b.setAttribute('aria-label',b.title));
 let S=null,tab='',who='toffee',now=0,metric='water',dayOn='';
 const time=s=>s<3600?`${Math.floor(s/60)}m`:`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`,many=(n,w,p=w+'s')=>`${n} ${n===1?w:p}`,noon=d=>new Date(d+'T12:00'),two=n=>String(n).padStart(2,'0');
 /* change a few settings and send them all; Rust checks them */
 const save=o=>{S.settings={...S.settings,...o};call('settings',{new:S.settings})};
-let toastT=0;const toast=t=>{$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),2400)};
+/* a short message; with a label it also has one button, and stays a little longer */
+let toastT=0;const toast=(t,label,act)=>{const B=$('.toast'),b=$('#toastB');$('#toast').textContent=t;b.hidden=!label;b.textContent=label||'';b.onclick=()=>{B.classList.remove('on');act&&act()};B.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>B.classList.remove('on'),label?6000:2400)};
 /* only touch the page when something really changed */
 const put=(q,html)=>{const e=typeof q==='string'?$(q):q;if(e.k!==html){e.k=html;e.innerHTML=html}};
 
 /* ---------- tabs ---------- */
-function open(t){if(t==='scrolling')t='scrollu';tab=$(`[data-page="${t}"]`)?t:'today';$$('[data-page]').forEach(s=>s.hidden=s.dataset.page!==tab);$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));$('main').scrollTop=0;if(S)show()}
+function open(t){if(t==='scrolling')t='scrollu';if(t!=='pets')dropMinis();tab=$(`[data-page="${t}"]`)?t:'today';$$('[data-page]').forEach(s=>s.hidden=s.dataset.page!==tab);$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));$('main').scrollTop=0;if(S)show()}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.tab)};
 $('nav').onkeydown=e=>{const L=$$('[data-tab]'),i=L.indexOf(document.activeElement),d={ArrowDown:1,ArrowUp:-1}[e.key];if(d){e.preventDefault();const b=L[(i+d+L.length)%L.length];b.focus();open(b.dataset.tab)}};
 
 /* ---------- a pet on a canvas ---------- */
 const MOOD={away:'asleep',bed:'asleep',stretch:'happy'};
-function stand(c,H=29,mid=11){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',set(id,fit,mood){if(v.id!==id){if(v.p)s.remove(v.p.g);v.p=make(s,id);v.p.fit=fit;v.id=id;v.p.set(mood)}else if(v.p.fit!==fit||v.p.mood!==mood&&!v.p.pw&&!v.tm){v.p.fit=fit;v.p.set(mood)}v.p.home=mood},
+function stand(c,H=29,mid=11){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',set(id,fit,mood){if(v.id!==id){if(v.p)scrap(v.p.g);v.p=make(s,id);v.p.fit=fit;v.id=id;v.p.set(mood)}else if(v.p.fit!==fit||v.p.mood!==mood&&!v.p.pw&&!v.tm){v.p.fit=fit;v.p.set(mood)}v.p.home=mood},
  brief(m,secs){if(!v.p||v.p.pw)return;v.p.set(m);clearTimeout(v.tm);v.tm=setTimeout(()=>{v.tm=0;v.p.set(v.p.home)},secs*1000)},
  draw(t){if(!v.p||!c.clientWidth)return;v.yaw+=(v.want-v.yaw)*.15;v.p.g.rotation.y=v.yaw+Math.sin(t*.6)*.12;pose(v.p,still?.4:t,false);paint(c,s,H,mid,[13,18,34])}};
  c.onpointermove=e=>{const r=c.getBoundingClientRect();v.want=((e.clientX-r.left)/r.width-.5)*(e.buttons?6.2:1.6)};c.onpointerleave=()=>v.want=0;return v}
 const live=stand($('#live'),34,13.5),model=stand($('#model'));
-function photo(c,id,fit){const k=id+fit;if(c.k===k||!c.clientWidth)return;c.k=k;const sc=scene(),p=make(sc,id);p.fit=fit;p.set('happy');p.seed=0;pose(p,0,false);paint(c,sc,28,10.5,[13,18,34])}
+function photo(c,id,fit){const k=id+fit;if(c.k===k||!c.clientWidth)return;c.k=k;const sc=scene(),p=make(sc,id);p.fit=fit;p.set('happy');p.seed=0;pose(p,0,false);paint(c,sc,28,10.5,[13,18,34]);scrap(p.g)}
 
 /* the little 3D model on every outfit and power card. Outfits turn, powers play again and again.
    Point at a card and it spins all the way round. Models are kept, so going back to a pet is quick. */
 const MINI={};let turnN=0;
+/* the outfit cards of one pet are 11 models; let them go when you leave the page */
+const dropMinis=()=>Object.keys(MINI).forEach(k=>{scrap(MINI[k].p.g);delete MINI[k]});
 function mini(id,fit,pow){const k=`${id} ${fit} ${pow}`;if(MINI[k])return MINI[k];const s=scene(),p=make(s,id);p.fit=fit;p.home='happy';p.set('happy');p.seed=0;return MINI[k]={s,p,spin:0,from:0,view:pow===4?[38,13]:pow===3?[32,10]:pow>0?[27,10]:pow===0?[27,11]:id==='rani'?[19,8.5]:id==='malai'?[21,9]:[23,10]}}
 function minis(t){turnN++;$$('.grid canvas').forEach((c,i)=>{if(c.done&&(still||(i+turnN)%2))return;const r=c.getBoundingClientRect();if(c.done&&(r.bottom<0||r.top>innerHeight))return;
  const pow=+c.dataset.pow,m=mini(who,+c.dataset.fit,pow),p=m.p,dt=Math.min(.1,t-(m.t||t));m.t=t;c.done=true;
@@ -42,7 +46,10 @@ function minis(t){turnN++;$$('.grid canvas').forEach((c,i)=>{if(c.done&&(still||
 /* ---------- today ---------- */
 const FEEL={happy:['escape','All good','Everything’s on track','Everyone is happy.'],away:['faint','Napping','See you soon','Move the mouse and they wake up.'],bed:['focus','Bedtime','Time for bed','They are asleep. You should be too.'],thirsty:['water','Thirsty','Time for some water',''],tired:['eye','Tired eyes','Rest your eyes','Look at something far away for 20 seconds.'],stretch:['stretch','Stiff','Time to stretch','Stand up and reach for the ceiling.'],worried:['stretch','Scrolling','Scrollu is here','Close the site now and earn 2 sparks.'],angry:['pink','Angry','That’s enough scrolling','']};
 const GO={water:['drop','I drank water'],look:['eye','Start 20 seconds'],stretch:['stretch','I stretched'],focus:['timer','Stop focus']};
-const doIt=k=>k==='look'?(call('play',{what:'look'}),toast('Look far away. Your pets are counting.')):call('deed',{kind:k});
+/* the pets count your eye break; if they are hidden, this window counts instead */
+let count=0;function countHere(){clearInterval(count);let n=20;const say=()=>toast(`Look far away. ${n}`);say();count=setInterval(()=>{if(--n>0)return say();clearInterval(count);count=0;call('deed',{kind:'eye'})},1000)}
+const away=()=>S.put_away||S.hidden;
+const doIt=k=>{if(k!=='look')return call('deed',{kind:k});if(away()){if(!count)countHere();return}call('play',{what:'look'});toast('Look far away. Your pets are counting.')};
 $('.acts').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hush')return menu($('#menu').hidden);if(b.dataset.q!=null){menu(false);call('hush',{minutes:+b.dataset.q});return toast(+b.dataset.q?'Shh. Reminders are quiet.':'Reminders are back on.')}doIt(b.dataset.do)};
 function menu(v){$('#menu').hidden=!v;$('#hush').setAttribute('aria-expanded',v)}
 addEventListener('pointerdown',e=>{if(!e.target.closest('.tray'))menu(false)});addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
@@ -51,11 +58,14 @@ $('#stage').onclick=e=>{if(!live.p||live.p.home==='asleep')return;live.brief('lo
 const NAMES={water:['drop','Glass of water'],eye:['eye','Eye break'],stretch:['stretch','Stretch'],focus:['timer','Focus time'],escape:['ghost','Chased Scrollu away']};
 const HABIT=[['water','Drink water','water'],['eye','Rest my eyes','look'],['stretch','Stretch','stretch'],['focus','Focus time','focus'],['escape','Chase Scrollu away','']];
 const goals=()=>({water:S.settings.water_goal,eye:8,stretch:3,focus:2});
+/* the day i days ago, by the calendar; a day the computer stayed off has nothing in it */
+const dateAgo=i=>{const d=noon(S.today.date);d.setDate(d.getDate()-i);return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`};
+const EMPTY={water:0,eye:0,stretch:0,focus:0,escape:0,screen_secs:0,scroll_secs:0},dayAgo=i=>i?S.history.find(d=>d.date===dateAgo(i))||{...EMPTY,date:dateAgo(i),off:true}:S.today;
 /* days in a row, today included once it is done */
-const run=(k,n)=>{let r=S.today[k]>=n?1:0;for(const q of S.history.slice().reverse()){if(q[k]<n)break;r++}return r};
+const run=(k,n)=>{let r=S.today[k]>=n?1:0;for(let i=1;dayAgo(i)[k]>=n;i++)r++;return r};
 const clockAt=(h,m)=>new Date(2000,0,1,h,m).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),soon=m=>m<60?`in ${m} min`:`in ${Math.floor(m/60)}h ${m%60}m`;
 /* hills, sky and flowers behind the greeting; one more flower for every good habit */
-const PLACES=[[770,268],[606,284],[708,296],[655,262],[742,300],[570,300],[792,300],[628,302],[682,276],[592,262],[728,272],[548,280]];
+const PLACES=[[748,268],[606,284],[708,296],[655,262],[742,300],[570,300],[772,300],[628,302],[682,276],[592,262],[728,272],[548,280]];
 function scenery(){const d=S.today,L=['water','eye','stretch','focus'].flatMap(k=>Array(Math.min(d[k],8)).fill(k)).slice(0,PLACES.length);
  put('#scene',`<circle class="sun" cx="655" cy="36" r="21"/>${[[480,48],[610,30],[350,70],[740,100],[540,90],[430,28]].map(([x,y])=>`<circle class="st" cx="${x}" cy="${y}" r="1.600"/>`).join('')}<path class="cl" d="M430 74a16 16 0 0 1 30-8 20 20 0 0 1 38 4 14 14 0 0 1 2 28h-66a13 13 0 0 1-4-24zM600 46a11 11 0 0 1 21-5 14 14 0 0 1 26 3 10 10 0 0 1 1 19h-45a9 9 0 0 1-3-17z"/><g class="hill"><path d="M300 262q130-74 270-24t240-34v120H300z" fill="#b9dfb0"/><path d="M0 300q220-66 430-24t380-26v80H0z" fill="#98cd8e"/><path d="M330 318q200-52 470-28v30z" fill="#7fbd78"/></g>${L.map((k,i)=>`<g transform="translate(${PLACES[i][0]-16} ${PLACES[i][1]-40}) scale(.58)">${BLOOM[k]}</g>`).join('')}`)}
 let fEnd=0,fLen=1;
@@ -77,7 +87,7 @@ function today(){const d=S.today,s=S.settings,h=new Date().getHours(),g=goals(),
  const left=g.water-d.water;$('#drN').textContent=`${d.water} of ${g.water} glasses`;put('#drC',`${d.water} <span>/ ${g.water}</span>`);$('#drL').textContent=left>0?`${left} more to go`:'All done. Lovely.';$('#lv').style.transform=`translateY(${(104*(1-Math.min(1,d.water/g.water))).toFixed(1)}px)`;put('#cups',Array.from({length:g.water},(_,i)=>`<i class="${i<d.water?'on':''}"></i>`).join(''));
  $('#foN').textContent=`${many(d.focus,'round')} today`;put('#lens',[...new Set([15,25,45,60,s.focus_min])].sort((x,y)=>x-y).map(q=>`<button class="pill" data-f="${q}" aria-pressed="${q===s.focus_min}">${q}</button>`).join(''));$$('#lens button').forEach(x=>x.disabled=!!S.focus_left);$('#foB').textContent=S.focus_left?'Stop':'Start focus';$('#foS').textContent=S.focus_left?'FOCUS':'READY';clock();
  const lim=s.angry_min*60;put('#facts',[['focus','Screen time',time(d.screen_secs),d.screen_secs/36000],['eye','Scrolling',time(d.scroll_secs),d.scroll_secs/3600],['water','Water streak',many(run('water',g.water),'day'),run('water',g.water)/7]].map(([c,t,v,w])=>`<div style="--c:var(--${c})"><span>${t}</span><p class="meter"><i style="width:${Math.min(100,w*100).toFixed(0)}%"></i></p><b>${v}</b></div>`).join(''));
- const here=['worried','angry'].includes(S.reason);$('#scH').textContent=here?'Scrollu is here!':'Scrollu is away';$('#scP').textContent=here?'Close the site and the pets chase Scrollu off.':d.escape?`You chased Scrollu away ${many(d.escape,'time')} today.`:'All quiet. Keep it that way.';monster($('#mini'),here?'angry':'happy')}
+ const here=['worried','angry'].includes(S.reason);$('#scH').textContent=here?'Scrollu is here!':S.blind?`Can’t see ${S.blind.browser}`:'Scrollu is away';$('#toScrollu .pill').textContent=S.blind&&!here?'Let the pets see':'Meet Scrollu';$('#scP').textContent=S.blind&&!here?'Until you allow it, the pets can’t notice when you scroll.':here?'Close the site and the pets chase Scrollu off.':d.escape?`You chased Scrollu away ${many(d.escape,'time')} today.`:'All quiet. Keep it that way.';monster($('#mini'),here?'angry':'happy')}
 /* the focus clock ticks here, so Rust only has to tell us when it ends */
 function clock(){const l=Math.max(0,fEnd?Math.round((fEnd-Date.now())/1000):S.settings.focus_min*60),t=`${two(Math.floor(l/60))}:${two(l%60)}`,all=S.settings.focus_min*60,arc=2*Math.PI*60;$('#foT').textContent=t;$('#foA').style.strokeDasharray=arc;$('#foA').style.strokeDashoffset=fEnd?arc*(1-Math.min(1,l/all)):0;$('#chip').hidden=!fEnd||tab==='today';$('#chip b').textContent=t}
 setInterval(()=>{if(S&&fEnd)clock()},500);$('#chip').onclick=()=>open('today');
@@ -91,14 +101,14 @@ function track(){const t=new Date(),from=new Date(t),E=S.today.events||[];from.s
 
 /* ---------- Scrollu ---------- */
 const beast=stand($('#beast'),31,11.5);
-function monster(c,mood){if(c.k===mood||!c.clientWidth)return;c.k=mood;const sc=scene(),p=make(sc,'scrollu',mood);p.seed=0;p.g.rotation.y=-.25;pose(p,.4,false);paint(c,sc,29,11,[13,18,34])}
+function monster(c,mood){if(c.k===mood||!c.clientWidth)return;c.k=mood;const sc=scene(),p=make(sc,'scrollu',mood);p.seed=0;p.g.rotation.y=-.25;pose(p,.4,false);paint(c,sc,29,11,[13,18,34]);scrap(p.g)}
 function scrollu(){const d=S.today,s=S.settings,here=['worried','angry'].includes(S.reason),n=S.site?S.scroll_secs:0;beast.set('scrollu',0,S.reason==='angry'?'angry':'happy');
  $('#scState').textContent=here?'On your screen right now':!s.scroll_on?'Not watching':S.site?'Getting closer…':'Hiding, for now';$('#scBig').textContent=here?`${time(n)} of scrolling`:!s.scroll_on?'Scrollu is asleep':S.site?`Comes at ${many(s.scrollu_min,'minute')}`:'No scrolling. No Scrollu.';
- $('#scBar').style.width=Math.min(100,n/(s.angry_min*60)*100)+'%';$('#scToday').textContent=time(d.scroll_secs);$('#scWin').textContent=many(d.escape,'time');forms()}
-/* only a Mac needs to be asked before window titles can be read */
-if(MAC){$('#tagline').textContent='your little Dock friends';$('#auto').textContent='Match my Mac';$('#keys').textContent='Control + Option + D';$('#os').textContent='my Mac';
- const look=()=>T.core.invoke('may_see',{ask:false}).then(ok=>$('#eyes').hidden=ok).catch(()=>{});look();setInterval(()=>{if(!document.hidden&&tab==='scrollu')look()},2000);$('#letSee').onclick=()=>T.core.invoke('may_see',{ask:true}).then(ok=>$('#eyes').hidden=ok).catch(()=>{})}
-$('#invite').onclick=()=>{if(['worried','angry'].includes(S.reason))return toast('Scrollu is already here.');if(S.reason==='bed')return toast('It’s bedtime. Try tomorrow.');beast.p.mv=now;call('play',{what:'scrollu'});toast(`Look ${MAC?'above your Dock':'at your taskbar'}. The pets will handle it.`)};
+ $('#scBar').style.width=Math.min(100,n/(s.angry_min*60)*100)+'%';$('#scToday').textContent=time(d.scroll_secs);$('#scWin').textContent=many(d.escape,'time');blind();forms()}
+/* macOS asks before one app may look into another; until then Scrollu cannot know what is open */
+function blind(){const b=S.blind;$('#blind').hidden=!b;if(!b)return;$('#blH').textContent=`Scrollu can’t see ${b.browser} yet`;$('#blP').textContent=b.titles?`${b.browser} does not share its address, so your Mac asks for the Accessibility permission instead. It is only used to read the window title. Choose Allow, then switch on minecraft_pets.`:b.denied?`You said no to this before. Open Privacy settings and switch on ${b.browser} under minecraft_pets.`:'Your Mac will ask you once. Only the address of the open tab is checked, then forgotten. Nothing leaves this computer.';$('#blB').textContent=b.denied?'Open settings':`Allow ${b.browser}`}
+$('#blB').onclick=()=>call('ask_to_see');
+$('#invite').onclick=()=>{if(['worried','angry'].includes(S.reason))return toast('Scrollu is already here.');if(away())return toast('The pets are hidden. Bring them back first.');if(S.reason==='bed')return toast('It’s bedtime. Try tomorrow.');beast.p.mv=now;call('play',{what:'scrollu'});toast(`Look ${MAC?'above your Dock':'at your taskbar'}. The pets will handle it.`)};
 
 /* ---------- garden ---------- */
 let G3=null,nightNow=null,nightBy=null;
@@ -116,10 +126,10 @@ $('.tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dat
 /* ---------- week ---------- */
 const MET={water:['water',d=>d.water,v=>Math.round(v*10)/10+''],eye:['eye',d=>d.eye,v=>Math.round(v*10)/10+''],screen:['focus',d=>d.screen_secs,time],scroll:['stretch',d=>d.scroll_secs,time]};
 $('#seg').onclick=e=>{const b=e.target.closest('button');if(b){metric=b.dataset.m;week()}};
-function week(){const [c,f,say]=MET[metric],D=S.history.concat(S.today).slice(-7),V=D.map(f),top=Math.max(...V,metric==='water'?S.settings.water_goal:metric==='eye'?6:3600),best=V.indexOf(Math.max(...V)),low=metric==='screen'||metric==='scroll',name=d=>d===S.today?'Today':noon(d.date).toLocaleDateString([],{weekday:'short'});
+function week(){const [c,f,say]=MET[metric],D=[6,5,4,3,2,1,0].map(dayAgo),V=D.map(f),on=D.filter(d=>!d.off).length,top=Math.max(...V,metric==='water'?S.settings.water_goal:metric==='eye'?6:3600),best=V.indexOf(Math.max(...V)),low=metric==='screen'||metric==='scroll',name=d=>d===S.today?'Today':noon(d.date).toLocaleDateString([],{weekday:'short'});
  $$('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===metric));
- put('#sums',[['Daily average',say(V.reduce((a,b)=>a+b,0)/V.length)],[low?'Highest day':'Best day',V[best]?`${say(V[best])} <small>${name(D[best])}</small>`:'None yet'],['Today',say(f(S.today))]].map(q=>`<p><small>${q[0]}</small><b>${q[1]}</b></p>`).join(''));
- put('#bars',D.map((d,i)=>`<div class="${d===S.today?'on':''}" style="--c:var(--${c})"><p>${say(V[i])}<i style="height:${(V[i]/top*82).toFixed(1)}%"></i></p>${name(d)}</div>`).join(''))}
+ put('#sums',[['Daily average',say(V.reduce((a,b)=>a+b,0)/on)],[low?'Highest day':'Best day',V[best]?`${say(V[best])} <small>${name(D[best])}</small>`:'None yet'],['Today',say(f(S.today))]].map(q=>`<p><small>${q[0]}</small><b>${q[1]}</b></p>`).join(''));
+ put('#bars',D.map((d,i)=>`<div class="${d===S.today?'on':''}" style="--c:var(--${c})"><p>${d.off?'–':say(V[i])}<i style="height:${(V[i]/top*82).toFixed(1)}%"></i></p>${name(d)}</div>`).join(''))}
 
 /* ---------- pets ---------- */
 $('#cast').innerHTML=IDS.map(id=>`<button data-id="${id}"><canvas aria-hidden="true"></canvas>${CAST[id].name}<small></small></button>`).join('');
@@ -153,16 +163,16 @@ let up={now:'',ready:null},busy=false;
 function news(u){if(u)up=u;$('[data-tab=settings]').classList.toggle('new',!!up.ready);$('#upT').textContent=up.ready?`Version ${up.ready} is ready`:`Version ${up.now}`;$('#upB').textContent=up.ready?'Update now':'Check for updates';$('#upB').classList.toggle('go',!!up.ready);if(!busy)$('#upS').textContent=up.ready?`You have ${up.now}. The app closes for a moment and opens again.`:''}
 $('#upB').onclick=async()=>{if(busy)return;busy=true;$('#upB').disabled=true;let note='';
  try{if(up.ready){$('#upS').textContent='Downloading…';await T.core.invoke('install_update');note='Installing…'}else{$('#upS').textContent='Looking…';const u=await T.core.invoke('check_update');news(u);if(!u.ready)note='You have the newest version.'}}
- catch(e){console.warn(e);note=up.ready?'The update did not work. Please try again.':'Could not check. Are you online?'}
+ catch(e){console.warn(e);note=up.ready?'The update did not work. Please try again.':String(e)==='no-build'?`The newest version has no ${MAC?'Mac ':''}installer yet. Please look again later.`:'Could not check. Are you online?'}
  busy=false;$('#upB').disabled=false;news();if(note)$('#upS').textContent=note};
 on('update',u=>{const fresh=u.ready&&u.ready!==up.ready;news(u);if(fresh&&tab!=='settings')toast(`Version ${u.ready} is ready. See Settings.`)});on('progress',n=>{$('#upS').textContent=n<100?`Downloading… ${n}%`:'Installing…'});
 call('update_info').then(u=>u&&news(u));
 
 function show(){const s=S.settings,id=s.pets[0],won=PRIZES.filter(p=>p.at<=S.sparks).length,n=PRIZES[won],from=won?PRIZES[won-1].at:0;if(themeNow!==s.theme)setTheme(s.theme);if(document.documentElement.dataset.accent!==s.accent)setAccent(s.accent||'berry');fEnd=S.focus_left?Date.now()+S.focus_left*1000:0;clock();
- $('#sparks').textContent=S.sparks;$('#lvl').textContent=n?`Level ${won+1}`:'Top level';$('#nextB').style.width=(n?(S.sparks-from)/(n.at-from)*100:100)+'%';$('#nextN').textContent=n?`${n.at-S.sparks} to ${n.kind==='power'?'a new power':'new clothes'}`:'You have won everything';photo($('#face'),id,s.worn[id]||0);({today,garden,week,pets,scrollu,reminders:forms,settings:forms})[tab]()}
-function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:['today','pets','garden','scrollu'].includes(tab)?25:250);now=ms/1000;if(document.hidden)return;if(tab==='today')live.draw(now);if(tab==='pets')batch(()=>{model.draw(now);minis(now)});if(tab==='scrollu')beast.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
-const GOOD={water:'Glass logged. A sunflower grew.',eye:'Eyes rested. A hibiscus opened.',stretch:'Nice stretch. A tulip popped up.',focus:'Focus done. Lavender for you.',escape:'You closed it. Well done.',again:'Nice try. One glass at a time.',rest:'You’re well rested already.','focus-on':'Focus started. The pets will be quiet.','focus-off':'Focus stopped.'};
-on('state',s=>{S=s;show()});on('cheer',c=>{S=c.state;show();const n=S.sparks-c.before;if(GOOD[c.kind])toast(GOOD[c.kind]+(n>0?` +${many(n,'spark')}`:''));if(['water','eye','stretch','focus','escape'].includes(c.kind)){if(tab==='today'){live.brief('party',2.2);const L=CAST[live.id].say[c.kind==='stretch'?'stretched':c.kind];if(L)speak(pick(L))}if(tab==='garden')G3.cheer()}});on('tab',open);
+ $('#sparks').textContent=many(S.sparks,'spark');$('#lvl').textContent=n?`Level ${won+1}`:'Top level';$('#nextB').style.width=(n?(S.sparks-from)/(n.at-from)*100:100)+'%';$('#nextN').textContent=n?`${n.at-S.sparks} to ${n.kind==='power'?'a new power':'new clothes'}`:'You have won everything';photo($('#face'),id,s.worn[id]||0);({today,garden,week,pets,scrollu,reminders:forms,settings:forms})[tab]()}
+function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:!['today','pets','garden','scrollu'].includes(tab)?250:!document.hasFocus()||tab==='today'&&live.p&&live.p.mood==='asleep'?100:25);now=ms/1000;if(document.hidden)return;if(tab==='today')live.draw(now);if(tab==='pets')batch(()=>{model.draw(now);minis(now)});if(tab==='scrollu')beast.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
+const GOOD={water:'Glass logged. A sunflower grew.',eye:'Eyes rested. A hibiscus opened.',stretch:'Nice stretch. A tulip popped up.',focus:'Focus done. Lavender for you.',escape:'You closed it. Well done.',again:'Nice try. One glass at a time.',rest:'You’re well rested already.',undone:'Taken back.',nothing:'There is nothing to take back.','focus-on':'Focus started. The pets will be quiet.','focus-off':'Focus stopped.'};
+on('state',s=>{S=s;show()});on('cheer',c=>{S=c.state;show();const n=S.sparks-c.before;if(GOOD[c.kind]){const t=GOOD[c.kind]+(n>0?` +${many(n,'spark')}`:'');['water','stretch'].includes(c.kind)?toast(t,'Undo',()=>call('deed',{kind:'undo'})):toast(t)}if(['water','eye','stretch','focus','escape'].includes(c.kind)){if(tab==='today'){live.brief('party',2.2);const L=CAST[live.id].say[c.kind==='stretch'?'stretched':c.kind];if(L)speak(pick(L))}if(tab==='garden')G3.cheer()}});on('tab',open);
 call('get_state').then(s=>{S=s;open(location.hash.slice(1));requestAnimationFrame(loop)});
 /* for the test page */
 window.ROOM={get S(){return S},get garden(){return G3},open,setNight};

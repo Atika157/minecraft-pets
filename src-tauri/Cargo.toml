@@ -1,6 +1,6 @@
 [package]
 name = "minecraft_pets"
-version = "0.1.5"
+version = "0.2.0"
 description = "minecraft_pets: blocky little friends who live on your taskbar and look after you"
 edition = "2021"
 
@@ -29,8 +29,8 @@ windows = { version = "0.61", features = [
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["NSRunningApplication", "NSWorkspace", "libc"] }
-objc2-foundation = "0.3"
+objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSDictionary", "NSString", "NSValue"] }
 
 [profile.release]
 opt-level = "s"

@@ -1,5 +1,5 @@
 'use strict';
-const MAC=/Mac/.test(navigator.platform);
+const MAC=/Mac/.test(navigator.platform);if(MAC)document.documentElement.dataset.os='mac';
 /* Light, dark, or whatever the computer uses. Loaded first, so a dark window never flashes white. */
 const winDark=matchMedia('(prefers-color-scheme: dark)');
 const isDark=()=>document.documentElement.dataset.theme==='dark';

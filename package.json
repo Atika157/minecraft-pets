@@ -1,7 +1,15 @@
 {
   "name": "minecraft_pets",
   "private": true,
-  "version": "0.1.5",
-  "scripts": { "dev": "tauri dev", "build": "tauri build", "release": "node tools/release.mjs", "test": "cargo test --manifest-path src-tauri/Cargo.toml" },
-  "devDependencies": { "@tauri-apps/cli": "^2" }
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "release": "node tools/release.mjs",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "build:mac": "tauri build --target universal-apple-darwin"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
 }

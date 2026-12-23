@@ -13,11 +13,19 @@ const get=id=>mob.find(p=>p.id===id),name=p=>CAST[p.id].name,edge=()=>WW/2-7,cal
 const MOOD={away:'asleep',bed:'asleep',angry:'angry',worried:'worried',thirsty:'thirsty',tired:'tired',stretch:'happy',happy:'happy'};
 
 /* ---------- size and drawing ---------- */
+/* only the part of the strip where somebody is gets drawn: [left, right] in screen pixels.
+   It grows at once, in steps, and shrinks after two quiet seconds, so the canvas is rarely resized. */
+let box=null,boxT=0;
+function reach(){const w=innerWidth;if(!S||S.settings.ground||held||picnicG||balls.length||mob.some(p=>p.pw||p.mv!=null))return[0,w];
+ const X=mob.concat(foods,villain||[]).map(p=>sx(p.x));if(!X.length)return[0,w];const m=22*unit,a=Math.max(0,Math.floor((Math.min(...X)-m)/128)*128),b=Math.min(w,Math.ceil((Math.max(...X)+m)/128)*128);
+ if(!box||box[1]>w||a<box[0]||b>box[1]){boxT=now;return box=[box&&box[1]<=w?Math.min(a,box[0]):a,box&&box[1]<=w?Math.max(b,box[1]):b]}
+ if(a===box[0]&&b===box[1])boxT=now;else if(now-boxT>2){boxT=now;box=[a,b]}return box}
 function layout(){unit=PX*S.settings.size/100;WW=innerWidth/unit;floor=S.settings.ground?5.5:2.5;
- const high=held||mob.some(p=>p.y+p.fly>18)||balls.some(o=>o.y>30),want=high?innerHeight/unit:Math.min(LOW,innerHeight/unit);
- H=want;const h=Math.round(H*unit),d=Math.min(devicePixelRatio||1,2),w=innerWidth;
- if(cv.dataset.k!==`${w} ${h} ${d}`){cv.dataset.k=`${w} ${h} ${d}`;cv.style.height=h+'px';R.setPixelRatio(d);R.setSize(w,h,false)}
- const mid=H/2-floor;cam.left=-WW/2;cam.right=WW/2;cam.top=H/2;cam.bottom=-H/2;cam.position.set(0,mid+9,60);cam.lookAt(0,mid,0);cam.updateProjectionMatrix()}
+ /* as high as the highest of them, in steps: the whole screen would take 60 MB */
+ const top=Math.max(0,...mob.map(p=>p.y+p.fly+(p.pw?30:0)),...balls.map(o=>o.y-10),...foods.map(o=>o.y-10)),want=held?innerHeight/unit:Math.min(innerHeight/unit,LOW+(top>18?Math.ceil((top-18)/24)*24:0));
+ H=want;const h=Math.round(H*unit),d=Math.min(devicePixelRatio||1,2),[x0,x1]=reach(),w=x1-x0;
+ if(cv.dataset.k!==`${x0} ${w} ${h} ${d}`){cv.dataset.k=`${x0} ${w} ${h} ${d}`;cv.style.left=x0+'px';cv.style.width=w+'px';cv.style.height=h+'px';R.setPixelRatio(d);R.setSize(w,h,false)}
+ const mid=H/2-floor;cam.left=x0/unit-WW/2;cam.right=x1/unit-WW/2;cam.top=H/2;cam.bottom=-H/2;cam.position.set(0,mid+9,60);cam.lookAt(0,mid,0);cam.updateProjectionMatrix()}
 const sx=x=>innerWidth/2+x*unit,sy=y=>innerHeight-(y+floor)*unit,at=e=>({x:(e.clientX-innerWidth/2)/unit,y:(innerHeight-e.clientY)/unit-floor});
 function lay(){groundG.clear();blocks.length=0;if(!S.settings.ground)return;const n=Math.ceil(WW/5)+2;
  for(let i=0;i<n;i++){const x=(i-(n-1)/2)*5,g=G(groundG,x,0,0);B(g,0,-1,0,5,1,14,i%2?'#a9dc87':'#b3e393');B(g,0,-6,0,5,5,14,i%2?'#b07a4f':'#bb8459');B(g,(i%3-1)*1.4,-2.6,7.1,1,.8,.3,'#e6bd8d');blocks.push({g,x,y:0,to:0})}}
@@ -27,7 +35,7 @@ function resettle(){const old=unit;layout();lay();const k=old/unit,e=edge();[...
  const L=mob.slice().sort((a,b)=>a.x-b.x),gap=Math.min(17,2*e/Math.max(1,L.length-1));for(let i=1;i<L.length;i++)L[i].to=Math.max(L[i].to,L[i-1].to+gap);for(let i=L.length,m=e;i--;m=L[i].to-gap)L[i].to=Math.min(L[i].to,m)}
 
 /* ---------- who is out, and how they feel ---------- */
-function cast(){const ids=S.settings.pets;mob=mob.filter(p=>{if(ids.includes(p.id))return true;world.remove(p.g);if(held===p)held=null;return false});
+function cast(){const ids=S.settings.pets;mob=mob.filter(p=>{if(ids.includes(p.id))return true;scrap(p.g);if(held===p)held=null;return false});
  ids.forEach((id,i)=>{let p=get(id);if(!p){p=make(world,id);Object.assign(p,{x:(i-(ids.length-1)/2)*Math.min(34,WW/ids.length)+WW*.18*(ids.length<4?1:0),y:0,vx:0,vy:0,fly:0,flyTo:id==='rani'?6:0,wait:1+Math.random()*4,yaw:0});p.x=lim(p.x,-edge(),edge());p.to=p.x;p.after=()=>feel(p);mob.push(p);if(S.reason==='happy'){p.y=26;p.vy=-1}}
   const fit=S.settings.worn[id]||0;if(p.fit!==fit){p.fit=fit;p.set(p.mood)}})}
 function feel(p){if(p===held||p.pw)return;const m=p.napping&&calm()?'asleep':MOOD[S.reason];p.home=m;if(p.mood!==m){p.eat=null;if(m==='asleep'&&!p.napping)p.nap=p.id==='toffee'?Math.floor(Math.random()*3):Math.floor(Math.random()*2);p.set(m)}}
@@ -66,7 +74,7 @@ function state(s){const old=S;S=s;const first=!old;
  const bad=['worried','angry'].includes(s.reason);if(bad&&s.settings.scrollu_on){visit=0;if(seen&&(!villain||chase))arrive()}else if(bad&&villain&&!chase)chase=true;
  blocks.forEach((b,i)=>b.to=villain&&!chase&&i>=blocks.length-Math.min(s.eaten,Math.floor(blocks.length*.35))?-14:0)}
 function cheer(c){const old=S?S.sparks:c.before;state(c.state);const k=c.kind,L=mob.filter(p=>p!==held);if(!L.length)return;const p=who&&L.includes(who)?who:pick(L);
- if(k==='again')return say(p,'Nice try. One glass at a time.',4);if(k==='rest')return say(p,'You’re well rested already.',4);
+ if(k==='again')return say(p,'Nice try. One glass at a time.',4);if(k==='rest')return say(p,'You’re well rested already.',4);if(k==='undone')return say(p,'Okay. That one didn’t count.',4);if(k==='nothing')return;
  if(k==='focus-on')return say(p,`${c.state.settings.focus_min} minutes. We’ll be quiet.`,4);if(k==='focus-off')return say(p,'Focus stopped. That’s fine.',4);
  mob.forEach(wake);const won=PRIZES.filter(q=>q.at>c.before&&q.at<=c.state.sparks),sleepy=MOOD[S.reason]==='asleep';
  if(!sleepy){const got=POWER_AT.filter(a=>c.state.sparks>=a).length;
@@ -76,9 +84,9 @@ function cheer(c){const old=S?S.sparks:c.before;state(c.state);const k=c.kind,L=
  else talk(p,k==='stretch'?'stretched':k,5)}
 
 /* ---------- Scrollu ---------- */
-function arrive(){if(villain)world.remove(villain.g);villain=make(world,'scrollu');Object.assign(villain,{x:WW/2+9,y:0,fly:0,bite:0});chase=false}
+function arrive(){if(villain)scrap(villain.g);villain=make(world,'scrollu');Object.assign(villain,{x:WW/2+9,y:0,fly:0,bite:0});chase=false}
 function villainStep(t,dt){const v=villain;if(!v)return;if(visit&&t>visit&&!chase){visit=0;chase=true}
- if(chase){v.x+=34*dt;if(v.x>WW/2+14||still){world.remove(v.g);villain=null;chase=false;mob.forEach(p=>{if(!p.pw&&calm())brief(p,'party')})}}
+ if(chase){v.x+=34*dt;if(v.x>WW/2+14||still){scrap(v.g);villain=null;chase=false;mob.forEach(p=>{if(!p.pw&&calm())brief(p,'party')})}}
  else{const up=blocks.filter(b=>!b.to),g=up[up.length-1],goal=Math.min(WW/2-10,g?g.x-3:1e9);if(v.x>goal+.5)v.x-=13*dt;else if(v.x<goal-1)v.x+=13*dt;else if(t>v.bite){v.mv=t;v.bite=t+5}}
  v.g.position.set(v.x,0,3);v.g.rotation.y=chase?.8:-.6;pose(v,t,chase||!still)}
 
@@ -132,8 +140,8 @@ function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||vill
 function rects(){const r=mob.map(p=>[sx(p.x)-7.5*unit,sy(p.y+p.fly+20),15*unit,21*unit]).concat(balls.map(o=>[sx(o.x)-3*unit,sy(o.y+4.5),6*unit,6*unit]));if(!bub.hidden){const b=bub.getBoundingClientRect();r.push([b.x,b.y,b.width,b.height+8])}return r.map(q=>q.map(Math.round))}
 let sent='';function tellHits(){const r=rects(),k=JSON.stringify(r)+!!held+Math.floor(performance.now()/1000);if(k!==sent){sent=k;call('hits',{r,held:!!held})}}
 let down=null;
-addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#bubble'))return;const q=at(e),o=balls.find(o=>Math.hypot(o.x-q.x,o.y+1.5-q.y)<4),p=o||mob.filter(p=>Math.abs(p.x-q.x)<8&&q.y>p.y+p.fly-2&&q.y<p.y+p.fly+21).sort((a,b)=>Math.abs(a.x-q.x)-Math.abs(b.x-q.x))[0];if(!p)return;
- down={p,x:e.clientX,y:e.clientY,dy:q.y-p.y-(p.fly||0),ball:!!o,t:performance.now()};held=p;p.vx=p.vy=0;if(!o){p.y+=p.fly;p.fly=0;p.eat=null;p.mv=null}document.body.classList.add('held');cv.setPointerCapture(e.pointerId);tellHits()});
+addEventListener('pointerdown',e=>{if(e.button||e.ctrlKey&&MAC||e.target.closest('#bubble'))return;const q=at(e),o=balls.find(o=>Math.hypot(o.x-q.x,o.y+1.5-q.y)<4),p=o||mob.filter(p=>Math.abs(p.x-q.x)<8&&q.y>p.y+p.fly-2&&q.y<p.y+p.fly+21).sort((a,b)=>Math.abs(a.x-q.x)-Math.abs(b.x-q.x))[0];if(!p)return;
+ down={p,x:e.clientX,y:e.clientY,dy:q.y-p.y-(p.fly||0),ball:!!o,t:performance.now()};held=p;p.vx=p.vy=0;if(!o){p.y+=p.fly;p.fly=0;p.eat=null;p.mv=null}document.body.classList.add('held');hurry();cv.setPointerCapture(e.pointerId);tellHits()});
 addEventListener('pointermove',e=>{const q=at(e);mouse=q;if(!held)return;if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<5)return;
  if(!down.moved){down.moved=true;if(!down.ball){held.napping=false;if(!held.pw)held.set('party')}}
  const t=performance.now(),dt=Math.max(8,t-down.t)/1000,ny=Math.max(0,q.y-down.dy);held.vx=.6*held.vx+.4*(q.x-held.x)/dt;held.vy=.6*held.vy+.4*(ny-held.y)/dt;held.x=q.x;held.y=ny;down.t=t});
@@ -145,10 +153,12 @@ function drop(){if(!held)return;const p=held,d=down;held=down=null;document.body
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 addEventListener('contextmenu',e=>{e.preventDefault();drop();call('open_menu')});
 
-/* 30 pictures a second while something happens, fewer when it is calm, none while hidden */
-let last=0,gap=33;const next=()=>setTimeout(()=>requestAnimationFrame(loop),seen?Math.max(0,gap-8):500);
-function loop(ms){next();if(!seen||!S)return;const dt=Math.min(gap>40?.15:.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?33:MOOD[S.reason]==='asleep'?120:66;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
-on('state',state);on('cheer',cheer);on('play',w=>{const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
+/* 30 pictures a second while something happens, 10 when it is calm, 4 while they sleep, none while hidden */
+let last=0,gap=33,timer=0;const next=()=>{clearTimeout(timer);timer=setTimeout(()=>requestAnimationFrame(loop),seen?Math.max(0,gap-8):500)};
+/* somebody touched them: do not wait for the next slow picture */
+const hurry=()=>{if(gap>33){gap=33;next()}};
+function loop(ms){next();if(!seen||!S)return;const dt=Math.min(gap>40?.15:.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?33:MOOD[S.reason]==='asleep'&&bub.hidden?250:100;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
+on('state',s=>{const r=S&&S.reason;state(s);if(r!==s.reason)hurry()});on('cheer',c=>{cheer(c);hurry()});on('play',w=>{hurry();const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
 on('mouse',([x,y])=>{if(!held)mouse={x:(x-innerWidth/2)/unit,y:0}});on('seen',v=>{seen=v;if(v)sent=''});
 addEventListener('resize',()=>{if(S)resettle()});
 call('get_state').then(s=>{if(s){state(s);requestAnimationFrame(loop)}});

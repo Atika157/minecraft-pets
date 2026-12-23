@@ -1,6 +1,7 @@
 // Is the window in front a scroll site? Windows gives the title of the open tab, not its
-// address, so this looks at where the site's name sits in the title, not at any word in it.
-// Titles are checked and forgotten. Nothing is written down.
+// address, so `find` looks at where the site's name sits in the title, not at any word in it.
+// macOS gives the address, which is surer: `find_url`.
+// Titles and addresses are checked and forgotten. Nothing is written down.
 
 const BROWSERS: [&str; 11] = ["safari", "chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "arc", "zen", "chromium"];
 const BROWSER_NAMES: [&str; 10] = ["google chrome", "microsoft edge", "mozilla firefox", "firefox", "brave", "opera", "vivaldi", "arc", "zen browser", "chromium"];
@@ -42,6 +43,48 @@ fn plain(p: &str) -> &str {
         }
     }
     p.trim()
+}
+
+/// Parts of a scroll site that are not scrolling: talking to somebody, or working.
+const TALKING: [&str; 5] = ["direct", "messages", "messenger", "chat", "i/chat"];
+const WORKING: [&str; 9] = ["business", "ads", "adsmanager", "developers", "developer", "studio", "help", "support", "about"];
+
+/// "https://www.instagram.com/reels/" -> "instagram"
+pub fn find_url(url: &str, sites: &[String]) -> Option<String> {
+    let url = url.trim().to_lowercase();
+    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.rsplit('@').next()?.split([':', '?', '#']).next()?;
+    let labels: Vec<&str> = host.split('.').filter(|l| !l.is_empty()).collect();
+    // the name is the label before the ending: "instagram" in instagram.com, "bbc" in bbc.co.uk
+    let n = labels.len();
+    if n < 2 {
+        return None;
+    }
+    let two = n > 2 && labels[n - 1].len() == 2 && ["co", "com", "org", "net", "ac", "gov"].contains(&labels[n - 2]);
+    let at = n - if two { 3 } else { 2 };
+    let name = match labels[at] {
+        "twitter" => "x",
+        "youtu" => "youtube",
+        l => l,
+    };
+    if labels[..at].iter().any(|l| WORKING.contains(l)) {
+        return None;
+    }
+    let path = path.split(['?', '#']).next().unwrap_or("");
+    let under = |p: &str| path == p || path.strip_prefix(p).is_some_and(|r| r.starts_with('/'));
+    if TALKING.iter().any(|p| under(p)) {
+        return None;
+    }
+    sites
+        .iter()
+        .find(|s| match s.as_str() {
+            "" => false,
+            "youtube shorts" => name == "youtube" && under("shorts"),
+            // "hacker news" was typed as words, an address has no spaces
+            s => name == s || s.contains(' ') && name == s.replace(' ', ""),
+        })
+        .cloned()
 }
 
 pub fn find(exe: &str, title: &str, sites: &[String]) -> Option<String> {
@@ -116,6 +159,40 @@ mod tests {
             "",
         ] {
             assert_eq!(f(t), None, "{t}");
+        }
+    }
+    #[test]
+    fn addresses_are_caught() {
+        for (u, want) in [
+            ("https://www.instagram.com/reels/abc/", "instagram"),
+            ("https://instagram.com", "instagram"),
+            ("https://x.com/home", "x"),
+            ("https://mobile.twitter.com/home", "x"),
+            ("https://www.youtube.com/shorts/xyz?feature=share", "youtube shorts"),
+            ("https://old.reddit.com/r/aww", "reddit"),
+            ("https://m.facebook.com/", "facebook"),
+        ] {
+            assert_eq!(find_url(u, &crate::brain::default_sites()).as_deref(), Some(want), "{u}");
+        }
+        assert_eq!(find_url("https://news.bbc.co.uk/sport", &["bbc".into()]).as_deref(), Some("bbc"));
+    }
+    #[test]
+    fn addresses_that_are_work_or_talking_are_left_alone() {
+        for u in [
+            "https://www.youtube.com/watch?v=shorts",
+            "https://www.google.com/search?q=instagram.com",
+            "https://www.instagram.com/direct/inbox/",
+            "https://www.facebook.com/messages/t/1",
+            "https://business.facebook.com/latest/home",
+            "https://ads.tiktok.com/",
+            "https://x.example.com/",
+            "https://instagram.com.evil.dev/",
+            "http://localhost:3000/x",
+            "file:///Users/me/instagram.html",
+            "about:blank",
+            "",
+        ] {
+            assert_eq!(find_url(u, &crate::brain::default_sites()), None, "{u}");
         }
     }
     #[test]

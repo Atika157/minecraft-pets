@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- lives in the menu bar; main.rs shows the Dock icon while the window is open -->
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>This lets your pets see which site is open, so Scrollu knows when to turn up. The address is checked and forgotten. It never leaves your Mac.</string>
+</dict>
+</plist>

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="room.css">
 </head>
 <body>
+<div class="drag" data-tauri-drag-region></div>
 <aside>
  <div class="brand"><b>minecraft_pets</b><small id="tagline">your little taskbar friends</small></div>
  <nav role="tablist" aria-label="Pages">
@@ -21,7 +22,7 @@
   <button role="tab" data-tab="settings" data-i="gear">Settings</button>
   <button role="tab" data-tab="garden" data-i="flower" class="star">My garden</button>
  </nav>
- <button class="level" id="level" title="See clothes and powers"><div><canvas id="face" aria-hidden="true"></canvas><p><small>Your level</small><b id="lvl"></b><small><span id="sparks">0</span> sparks</small></p></div><div class="meter"><i id="nextB"></i></div><small id="nextN"></small></button>
+ <button class="level" id="level" title="See clothes and powers"><div><canvas id="face" aria-hidden="true"></canvas><p><small>Your level</small><b id="lvl"></b><small><span id="sparks">0 sparks</span></small></p></div><div class="meter"><i id="nextB"></i></div><small id="nextN"></small></button>
 </aside>
 <main>
  <section data-page="today">
@@ -97,7 +98,7 @@
    <dl><div><dt>Scrolling today</dt><dd id="scToday"></dd></div><div><dt>Chased away today</dt><dd id="scWin"></dd></div></dl>
    <button class="go" id="invite">Invite Scrollu over</button></div></div>
   <p class="hint">Scrollu turns up when you scroll for too long. Then the pets get angry, and after 10 minutes Scrollu eats the ground, one block a minute. Close the site and the pets chase Scrollu away. That earns 2 sparks.</p>
-  <div class="card row" id="eyes" hidden><span>Let the pets see window titles<br><small>Your Mac asks for this first. Without it, Scrollu can’t notice scrolling. Choose Allow, then switch on minecraft_pets.</small></span><button class="pill go" id="letSee">Allow</button></div>
+  <div class="card blind" id="blind" hidden><div><h3 id="blH"></h3><p id="blP"></p></div><button class="go" id="blB"></button></div>
   <h4>Rules for Scrollu</h4>
   <div class="card form"><label><span>Notice when I scroll</span><input type="checkbox" data-b="scroll_on"></label><label><span>Scrollu may walk onto my screen</span><input type="checkbox" data-b="scrollu_on"></label><label><span>Scrollu comes after</span><select data-n="scrollu_min" data-o="1,2,3,5,7,10" data-u="minutes"></select></label><label><span>Pets get angry after</span><select data-n="angry_min" data-o="3,5,7,10,15,20,30" data-u="minutes"></select></label><label><span>Show the ground<small>so Scrollu has something to eat</small></span><input type="checkbox" data-b="ground"></label></div>
   <h4>What feeds Scrollu</h4>
@@ -118,7 +119,7 @@
  </section>
 </main>
 <button class="chip" id="chip" title="Go to the focus timer" hidden><i></i>Focus <b></b></button>
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" role="status"><span id="toast"></span><button id="toastB" hidden></button></div>
 <script src="three.min.js"></script>
 <script src="models.js"></script>
 <script src="cast.js"></script>
