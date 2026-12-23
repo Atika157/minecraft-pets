@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
 pub const PETS: [&str; 5] = ["toffee", "rani", "panda", "foxi", "malai"];
-pub const POWER_AT: [u32; 5] = [10, 30, 70, 150, 300];
 pub const WEAR_AT: [u32; 5] = [20, 50, 110, 220, 260];
 pub const AWAY: u64 = 300;
 pub const EYE_SECS: u64 = 20;
@@ -36,7 +35,8 @@ pub fn default_sites() -> Vec<String> {
 pub struct Settings {
     pub pets: Vec<String>,
     pub worn: BTreeMap<String, u8>,
-    pub size: String, // s, m, l
+    pub size: u32,     // percent, 60 to 200
+    pub theme: String, // light, dark, auto
     pub ground: bool,
     pub tricks: bool,
     pub autostart: bool,
@@ -57,7 +57,8 @@ impl Default for Settings {
         Settings {
             pets: vec!["toffee".into(), "rani".into(), "malai".into()],
             worn: BTreeMap::new(),
-            size: "m".into(),
+            size: 100,
+            theme: "light".into(),
             ground: false,
             tricks: true,
             autostart: false,
@@ -85,8 +86,9 @@ impl Settings {
             self.pets.push(PETS[0].into());
         }
         self.worn.retain(|p, n| PETS.contains(&p.as_str()) && (1..=5).contains(n) && sparks >= WEAR_AT[*n as usize - 1]);
-        if !["s", "m", "l"].contains(&self.size.as_str()) {
-            self.size = "m".into();
+        self.size = self.size.clamp(60, 200);
+        if !["light", "dark", "auto"].contains(&self.theme.as_str()) {
+            self.theme = "light".into();
         }
         self.water_min = self.water_min.clamp(15, 240);
         self.water_goal = self.water_goal.clamp(1, 20);

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mitti</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="room.css">
 </head>
 <body>
@@ -33,6 +34,9 @@
  </section>
  <section data-page="settings" hidden>
   <h2>Settings</h2>
+  <div class="card form"><h3>Look</h3>
+   <div class="set"><span id="thL">Theme</span><span class="chips" id="theme" role="group" aria-labelledby="thL"><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="auto">Match Windows</button></span></div>
+   <div class="set"><label for="size">Pet size</label><span class="size"><button id="less" aria-label="Smaller pets">−</button><input type="range" id="size" min="60" max="200" step="10"><button id="more" aria-label="Bigger pets">+</button><output id="sizeN" for="size"></output></span></div></div>
   <div class="card form"><h3>Reminders</h3>
    <label><span>Water every</span><select data-n="water_min" data-o="30,45,60,90,120" data-u="minutes"></select></label>
    <label><span>Glasses a day</span><select data-n="water_goal" data-o="4,5,6,7,8,10,12" data-u="glasses"></select></label>
@@ -47,7 +51,6 @@
    <div class="chips" id="sites"></div>
    <form id="add"><input id="site" placeholder="Add a site or app" aria-label="Add a site or app" autocomplete="off" maxlength="60"><button>Add</button></form></div>
   <div class="card form"><h3>On my screen</h3>
-   <label><span>Size</span><select data-s="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
    <label><span>Show the ground</span><input type="checkbox" data-b="ground"></label>
    <label><span>Little tricks and chatter</span><input type="checkbox" data-b="tricks"></label>
    <label><span>Start with Windows</span><input type="checkbox" data-b="autostart"></label></div>

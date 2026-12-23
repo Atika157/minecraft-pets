@@ -4,16 +4,16 @@
 {
 const T=window.__TAURI__,call=(c,a)=>T.core.invoke(c,a).catch(e=>console.warn(c,e)),on=(n,f)=>T.event.listen(n,e=>f(e.payload));
 const $=s=>document.querySelector(s),pick=a=>a[Math.floor(Math.random()*a.length)],lim=(v,a,b)=>Math.max(a,Math.min(b,v));
-const world=scene(),cv=R.domElement,PX={s:3.9,m:4.9,l:6.3},LOW=46;
+const world=scene(),cv=R.domElement,PX=4.9,LOW=46;
 document.body.prepend(cv);R.setClearColor(0,0);
-let S=null,mob=[],now=0,seen=true,unit=PX.m,WW=300,H=LOW,floor=2.5;
+let S=null,mob=[],now=0,seen=true,unit=PX,WW=300,H=LOW,floor=2.5;
 let held=null,mouse=null,lookT=-9,rest=0,villain=null,chase=false,picnicG=null,picnicEnd=0,nextTalk=20,nextAsk=0,asking='';
 const balls=[],foods=[],blocks=[],groundG=G(world);
 const get=id=>mob.find(p=>p.id===id),name=p=>CAST[p.id].name,edge=()=>WW/2-7,calm=()=>S&&S.reason==='happy'||S&&['thirsty','tired','stretch'].includes(S.reason);
 const MOOD={away:'asleep',bed:'asleep',angry:'angry',worried:'worried',thirsty:'thirsty',tired:'tired',stretch:'happy',happy:'happy'};
 
 /* ---------- size and drawing ---------- */
-function layout(){unit=PX[S.settings.size];WW=innerWidth/unit;floor=S.settings.ground?5.5:2.5;
+function layout(){unit=PX*S.settings.size/100;WW=innerWidth/unit;floor=S.settings.ground?5.5:2.5;
  const high=held||mob.some(p=>p.y+p.fly>18)||balls.some(o=>o.y>30),want=high?innerHeight/unit:Math.min(LOW,innerHeight/unit);
  H=want;const h=Math.round(H*unit),d=Math.min(devicePixelRatio||1,2),w=innerWidth;
  if(cv.dataset.k!==`${w} ${h} ${d}`){cv.dataset.k=`${w} ${h} ${d}`;cv.style.height=h+'px';R.setPixelRatio(d);R.setSize(w,h,false)}
@@ -21,6 +21,10 @@ function layout(){unit=PX[S.settings.size];WW=innerWidth/unit;floor=S.settings.g
 const sx=x=>innerWidth/2+x*unit,sy=y=>innerHeight-(y+floor)*unit,at=e=>({x:(e.clientX-innerWidth/2)/unit,y:(innerHeight-e.clientY)/unit-floor});
 function lay(){groundG.clear();blocks.length=0;if(!S.settings.ground)return;const n=Math.ceil(WW/5)+2;
  for(let i=0;i<n;i++){const x=(i-(n-1)/2)*5,g=G(groundG,x,0,0);B(g,0,-1,0,5,1,14,i%2?'#a9dc87':'#b3e393');B(g,0,-6,0,5,5,14,i%2?'#b07a4f':'#bb8459');B(g,(i%3-1)*1.4,-2.6,7.1,1,.8,.3,'#e6bd8d');blocks.push({g,x,y:0,to:0})}}
+
+/* after a change of size everybody keeps their place on the screen, then steps apart if it is a squeeze */
+function resettle(){const old=unit;layout();lay();const k=old/unit,e=edge();[...mob,...balls,...foods].forEach(p=>{p.x=lim(p.x*k,-e,e);p.to=p.x});if(picnicG){picnicG.x=lim(picnicG.x*k,-WW/2+11,WW/2-11);picnicG.position.x=picnicG.x}
+ const L=mob.slice().sort((a,b)=>a.x-b.x),gap=Math.min(17,2*e/Math.max(1,L.length-1));for(let i=1;i<L.length;i++)L[i].to=Math.max(L[i].to,L[i-1].to+gap);for(let i=L.length,m=e;i--;m=L[i].to-gap)L[i].to=Math.min(L[i].to,m)}
 
 /* ---------- who is out, and how they feel ---------- */
 function cast(){const ids=S.settings.pets;mob=mob.filter(p=>{if(ids.includes(p.id))return true;world.remove(p.g);if(held===p)held=null;return false});
@@ -51,8 +55,8 @@ function chatter(){if(rest){const n=Math.ceil(rest-now);if(n<=0){rest=0;hush();c
 
 /* ---------- news from Rust ---------- */
 function state(s){const old=S;S=s;const first=!old;
- if(first||old.settings.size!==s.settings.size||old.settings.ground!==s.settings.ground){layout();lay()}
- cast();
+ if(first||old.settings.size!==s.settings.size||old.settings.ground!==s.settings.ground)resettle();
+ if(themeNow!==s.settings.theme)setTheme(s.settings.theme);cast();
  if(first||old.reason!==s.reason){if(asking&&asking!=='rest'&&asking!==s.reason)hush();if(rest&&['angry','worried','away'].includes(s.reason)){rest=0;hush()}nextAsk=now+(first?3:.6);
   if(['worried','angry'].includes(s.reason)){mob.forEach(p=>{p.napping=false;p.y||(p.mv=null)});endPicnic();if(!villain&&seen)arrive()}
   else if(villain&&!chase){chase=true;mob.forEach(p=>p.napping=false)}
@@ -121,7 +125,7 @@ function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||vill
 
 /* ---------- the mouse ---------- */
 function rects(){const r=mob.map(p=>[sx(p.x)-7.5*unit,sy(p.y+p.fly+20),15*unit,21*unit]).concat(balls.map(o=>[sx(o.x)-3*unit,sy(o.y+4.5),6*unit,6*unit]));if(!bub.hidden){const b=bub.getBoundingClientRect();r.push([b.x,b.y,b.width,b.height+8])}return r.map(q=>q.map(Math.round))}
-let sent='';function tellHits(){const r=rects(),k=JSON.stringify(r)+!!held;if(k!==sent){sent=k;call('hits',{r,held:!!held})}}
+let sent='';function tellHits(){const r=rects(),k=JSON.stringify(r)+!!held+Math.floor(performance.now()/1000);if(k!==sent){sent=k;call('hits',{r,held:!!held})}}
 let down=null;
 addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#bubble'))return;const q=at(e),o=balls.find(o=>Math.hypot(o.x-q.x,o.y+1.5-q.y)<4),p=o||mob.filter(p=>Math.abs(p.x-q.x)<8&&q.y>p.y+p.fly-2&&q.y<p.y+p.fly+21).sort((a,b)=>Math.abs(a.x-q.x)-Math.abs(b.x-q.x))[0];if(!p)return;
  down={p,x:e.clientX,y:e.clientY,dy:q.y-p.y-(p.fly||0),ball:!!o,t:performance.now()};held=p;p.vx=p.vy=0;if(!o){p.y+=p.fly;p.fly=0;p.eat=null;p.mv=null}document.body.classList.add('held');cv.setPointerCapture(e.pointerId);tellHits()});
@@ -140,7 +144,7 @@ addEventListener('contextmenu',e=>{e.preventDefault();drop();call('open_menu')})
 let last=0,gap=33;function loop(ms){requestAnimationFrame(loop);if(!seen||!S||ms-last<gap-3)return;const dt=Math.min(.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?33:MOOD[S.reason]==='asleep'?120:66;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
 on('state',state);on('cheer',cheer);on('play',w=>{const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
 on('mouse',([x,y])=>{if(!held)mouse={x:(x-innerWidth/2)/unit,y:0}});on('seen',v=>{seen=v;if(v)sent=''});
-addEventListener('resize',()=>{if(S){layout();lay();mob.forEach(p=>{p.x=lim(p.x,-edge(),edge());p.to=p.x})}});
+addEventListener('resize',()=>{if(S)resettle()});
 call('get_state').then(s=>{if(s){state(s);requestAnimationFrame(loop)}});
 /* for the tests in tools/ */
 window.MITTI={get S(){return S},get mob(){return mob},get villain(){return villain},get balls(){return balls},get foods(){return foods},get picnic(){return picnicG},rects,bub}

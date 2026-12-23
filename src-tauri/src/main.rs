@@ -24,7 +24,7 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, Wry,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewUrl, WebviewWindowBuilder, Wry,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -96,6 +96,10 @@ fn settings(app: AppHandle, new: Settings) {
         let now = b.saved.settings.autostart;
         (old != now).then_some(now)
     };
+    // the title bar follows the theme too
+    if let Some(w) = app.get_webview_window("room") {
+        let _ = w.set_theme(theme(&app));
+    }
     if let Some(on) = start {
         let m = app.autolaunch();
         let _ = if on { m.enable() } else { m.disable() };
@@ -125,6 +129,14 @@ fn open_menu(app: AppHandle) {
 async fn open_room(app: AppHandle, tab: Option<String>) {
     show_room(&app, tab);
 }
+/// None means "whatever Windows uses".
+fn theme(app: &AppHandle) -> Option<Theme> {
+    match brain(app).saved.settings.theme.as_str() {
+        "dark" => Some(Theme::Dark),
+        "auto" => None,
+        _ => Some(Theme::Light),
+    }
+}
 fn show_room(app: &AppHandle, tab: Option<String>) {
     if let Some(w) = app.get_webview_window("room") {
         let _ = w.unminimize();
@@ -141,6 +153,7 @@ fn show_room(app: &AppHandle, tab: Option<String>) {
         .inner_size(900.0, 680.0)
         .min_inner_size(720.0, 540.0)
         .center()
+        .theme(theme(app))
         .build();
 }
 

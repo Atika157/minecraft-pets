@@ -422,8 +422,30 @@ const MOVES={
 };
 /* where the red anger mark floats, beside each head */
 const MAD={toffee:[7.6,8.6,3.4],panda:[8.6,8.8,3.4],foxi:[7.6,7.6,3.4],malai:[7,8.4,3.2],rani:[6.6,11.4,4]};
+/* Glues the boxes of each body part into one shape, so a pet needs few drawing calls. All the little
+   speckle pictures share one sheet. Anything a pose may move by itself (listed in parts) stays apart. */
+const SHEET=1024,sheet=document.createElement('canvas'),spots=new Map();sheet.width=sheet.height=SHEET;
+const sheetT=new THREE.CanvasTexture(sheet);sheetT.magFilter=sheetT.minFilter=THREE.NearestFilter;sheetT.generateMipmaps=false;
+const GLUE=[new THREE.MeshLambertMaterial({vertexColors:true}),new THREE.MeshBasicMaterial({vertexColors:true}),new THREE.MeshBasicMaterial({vertexColors:true,map:sheetT})];
+let glueOn=true,penX=0,penY=0,rowH=0;
+function spot(t){let a=spots.get(t);if(a!==undefined)return a;const c=t.image,w=c.width+6,h=c.height+6;if(penX+w>SHEET){penX=0;penY+=rowH;rowH=0}
+ if(penY+h>SHEET)a=null;else{a=[penX+3,penY+3,w-6,h-6];const x=sheet.getContext('2d');/* a border of the same colours, so neighbours never show at the edges */for(let d=3;d>=0;d--)[[-d,-d],[d,-d],[-d,d],[d,d],[-d,0],[d,0],[0,-d],[0,d]].forEach(([i,j])=>x.drawImage(c,a[0]+i,a[1]+j));penX+=w;rowH=Math.max(rowH,h);sheetT.needsUpdate=true}spots.set(t,a);return a}
+/* 0 = lit, 1 = glowing, 2 = has pictures, -1 = leave it alone */
+function kind(o){const m=[].concat(o.material);if(o.geometry!==geo&&o.geometry!==geoS||o.children.length||!o.visible||m.some(q=>q.transparent||q.side))return -1;if(m[0].map)return m.every(q=>q.map&&spot(q.map))?2:-1;return m[0].isMeshBasicMaterial?1:0}
+function glue(root,parts){if(!glueOn)return;const keep=new Set(),find=o=>{if(!o||typeof o!=='object'||keep.has(o))return;keep.add(o);if(!o.isObject3D)Object.values(o).forEach(find)};find(parts);
+ const gs=[],v=new THREE.Vector3(),nm=new THREE.Matrix3();root.traverse(o=>{if(!o.isMesh)gs.push(o)});
+ for(const g of gs){const bins=[[],[],[]];g.children.forEach(o=>{if(o.isMesh&&!keep.has(o)){const k=kind(o);if(k>=0)bins[k].push(o)}});
+  bins.forEach((L,b)=>{if(L.length<(b<2?2:1))return;const pos=[],nor=[],col=[],uv=[],idx=[];
+   L.forEach((o,k)=>{o.updateMatrix();nm.getNormalMatrix(o.matrix);const A=o.geometry.attributes,many=Array.isArray(o.material),n=A.position.count;
+    for(let i=0;i<n;i++){v.fromBufferAttribute(A.position,i).applyMatrix4(o.matrix);pos.push(v.x,v.y,v.z);v.fromBufferAttribute(A.normal,i).applyMatrix3(nm).normalize();nor.push(v.x,v.y,v.z);
+     const m=many?o.material[i>>2]:o.material,c=m.color,l=m.vertexColors?A.color.getX(i):1;col.push(c.r*l,c.g*l,c.b*l);
+     if(b===2){const [x,y,w,h]=spot(m.map);uv.push((x+A.uv.getX(i)*w)/SHEET,1-(y+(1-A.uv.getY(i))*h)/SHEET)}}
+    const I=o.geometry.index;for(let i=0;i<I.count;i++)idx.push(I.getX(i)+k*n)});
+   L.forEach(o=>{g.remove(o);[].concat(o.material).forEach(m=>m.map&&m.dispose())});
+   const q=new THREE.BufferGeometry(),set=(n,a,z)=>q.setAttribute(n,new THREE.Float32BufferAttribute(a,z));set('position',pos,3);set('normal',nor,3);set('color',col,3);if(b===2)set('uv',uv,2);q.setIndex(idx);const m=new THREE.Mesh(q,GLUE[b]);m.glued=true;g.add(m)})}}
+const unglue=g=>g.traverse(o=>{if(o.glued)o.geometry.dispose()});
 function make(parent,id,mood='happy'){const p={id,mood,g:G(parent),mv:null,seed:Math.random()*9};
- p.set=m=>{p.mood=m;if(p.in)p.g.remove(p.in);p.in=G(p.g);p.p=PETS[id](p.in,m,p.look==null?p.fit||0:p.look);if(m==='angry'&&MAD[id]){const a=p.mad=G(p.p.head||p.in,...MAD[id]);[-1,1].forEach(x=>[-1,1].forEach(y=>{B(a,x*1.1,y*.55-.25,0,1.4,.5,.4,'#ff3b4e',true);B(a,x*.55,y*1.1-.7,0,.5,1.4,.4,'#ff3b4e',true)}))}else p.mad=null};p.set(mood);return p}
+ p.set=m=>{p.mood=m;if(p.in){unglue(p.in);p.g.remove(p.in)}p.in=G(p.g);p.p=PETS[id](p.in,m,p.look==null?p.fit||0:p.look);if(m==='angry'&&MAD[id]){const a=p.mad=G(p.p.head||p.in,...MAD[id]);[-1,1].forEach(x=>[-1,1].forEach(y=>{B(a,x*1.1,y*.55-.25,0,1.4,.5,.4,'#ff3b4e',true);B(a,x*.55,y*1.1-.7,0,.5,1.4,.4,'#ff3b4e',true)}))}else p.mad=null;glue(p.in,p.p)};p.set(mood);return p}
 const standUp=q=>{q.neck.position.set(0,10.2,6);q.tail.position.set(0,8,-5.6)};
 /* music notes for anyone wearing headphones */
 function notes(p,t){const on=p.fit===5&&p.look==null&&p.mood==='happy'&&!p.eat&&p.mv==null;if(on&&!p.notes){p.notes=G(p.g);['#ff7fb0','#8f7bf0','#3cc8a0'].forEach(c=>{const n=G(p.notes);B(n,0,0,0,1.5,1,.7,c,true);B(n,.6,.6,0,.45,3,.5,c,true);B(n,1.3,2.9,0,1.6,.7,.5,c,true)})}
@@ -445,7 +467,7 @@ function pose(p,t,walk){const i=p.in,m=p.mood,s=t*(m==='party'?7:m==='asleep'?1.
  notes(p,t);if(p.pw)powerStep(p,t)}
 
 /* ---------- drawing: one 3D renderer shared by every canvas ---------- */
-const R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function scene(){const s=new THREE.Scene();s.amb=new THREE.AmbientLight('#ffffff',.66);s.add(s.amb);s.sun=new THREE.DirectionalLight('#fff3dc',.52);s.sun.position.set(-7,12,14);s.add(s.sun);return s}
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,400);

@@ -15,7 +15,7 @@ $('nav').onkeydown=e=>{const L=$$('[data-tab]'),i=L.indexOf(document.activeEleme
 
 /* ---------- a pet on a canvas ---------- */
 const MOOD={away:'asleep',bed:'asleep',stretch:'happy'};
-function stand(c){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',set(id,fit,mood){if(v.id!==id){if(v.p)s.remove(v.p.g);v.p=make(s,id);v.p.fit=fit;v.id=id;v.p.set(mood)}else if(v.p.fit!==fit||v.p.mood!==mood&&!v.p.pw){v.p.fit=fit;v.p.set(mood)}v.p.home=mood;c.style.background=CAST[id].sky},
+function stand(c){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',set(id,fit,mood){if(v.id!==id){if(v.p)s.remove(v.p.g);v.p=make(s,id);v.p.fit=fit;v.id=id;v.p.set(mood)}else if(v.p.fit!==fit||v.p.mood!==mood&&!v.p.pw){v.p.fit=fit;v.p.set(mood)}v.p.home=mood;c.style.setProperty('--sky',CAST[id].sky)},
  draw(t){if(!v.p||!c.clientWidth)return;v.yaw+=(v.want-v.yaw)*.15;v.p.g.rotation.y=v.yaw+Math.sin(t*.6)*.12;pose(v.p,still?.4:t,false);paint(c,s,29,11,[13,18,34])}};
  c.onpointermove=e=>{const r=c.getBoundingClientRect();v.want=((e.clientX-r.left)/r.width-.5)*(e.buttons?6.2:1.6)};c.onpointerleave=()=>v.want=0;return v}
 const live=stand($('#live')),model=stand($('#model'));
@@ -56,15 +56,19 @@ function pets(){const s=S.settings;$$('#cast button').forEach(b=>{const id=b.dat
 
 /* ---------- settings ---------- */
 const two=n=>String(n).padStart(2,'0');
-$$('[data-n]').forEach(x=>x.onchange=()=>save({[x.dataset.n]:+x.value}));$$('[data-b]').forEach(x=>x.onchange=()=>save({[x.dataset.b]:x.checked}));$$('[data-s]').forEach(x=>x.onchange=()=>save({[x.dataset.s]:x.value}));
+$$('[data-n]').forEach(x=>x.onchange=()=>save({[x.dataset.n]:+x.value}));$$('[data-b]').forEach(x=>x.onchange=()=>save({[x.dataset.b]:x.checked}));
 $$('[data-t]').forEach(x=>x.onchange=()=>{if(x.value)save({[x.dataset.t]:x.value.split(':').map(Number)});else setts()});
+/* the pets on the taskbar grow and shrink while you slide */
+let sizeT=0;const resize=n=>{n=Math.max(60,Math.min(200,n));$('#size').value=n;$('#sizeN').textContent=n+'%';S.settings.size=n;clearTimeout(sizeT);sizeT=setTimeout(()=>save({}),60)};
+$('#size').oninput=e=>resize(+e.target.value);$('#less').onclick=()=>resize(S.settings.size-10);$('#more').onclick=()=>resize(S.settings.size+10);
+$('#theme').onclick=e=>{const b=e.target.closest('button');if(b){setTheme(b.dataset.v);save({theme:b.dataset.v})}};
 $('#sites').onclick=e=>{const b=e.target.closest('button');if(b)save({sites:S.settings.sites.filter(s=>s!==b.dataset.s)})};
 $('#add').onsubmit=e=>{e.preventDefault();const v=$('#site').value.trim();$('#site').value='';if(v&&!S.settings.sites.includes(v.toLowerCase()))save({sites:[...S.settings.sites,v]})};
-function setts(){const s=S.settings;$$('[data-n]').forEach(x=>{const v=s[x.dataset.n],L=[...new Set([...x.dataset.o.split(',').map(Number),v])].sort((a,b)=>a-b).join();if(x.dataset.l!==L){x.dataset.l=L;x.innerHTML=L.split(',').map(n=>`<option value="${n}">${n} ${x.dataset.u}</option>`).join('')}if(document.activeElement!==x||+x.value!==v)x.value=v});
- $$('[data-b]').forEach(x=>x.checked=s[x.dataset.b]);$$('[data-s]').forEach(x=>x.value=s[x.dataset.s]);$$('[data-t]').forEach(x=>{if(document.activeElement!==x)x.value=s[x.dataset.t].map(two).join(':')});
+function setts(){const s=S.settings;$('#size').value=s.size;$('#sizeN').textContent=s.size+'%';$('#less').disabled=s.size<=60;$('#more').disabled=s.size>=200;$$('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===s.theme));$$('[data-n]').forEach(x=>{const v=s[x.dataset.n],L=[...new Set([...x.dataset.o.split(',').map(Number),v])].sort((a,b)=>a-b).join();if(x.dataset.l!==L){x.dataset.l=L;x.innerHTML=L.split(',').map(n=>`<option value="${n}">${n} ${x.dataset.u}</option>`).join('')}if(document.activeElement!==x||+x.value!==v)x.value=v});
+ $$('[data-b]').forEach(x=>x.checked=s[x.dataset.b]);$$('[data-t]').forEach(x=>{if(document.activeElement!==x)x.value=s[x.dataset.t].map(two).join(':')});
  const k=s.sites.join();if($('#sites').dataset.k!==k){$('#sites').dataset.k=k;$('#sites').replaceChildren(...s.sites.map(n=>{const b=document.createElement('button');b.dataset.s=n;b.textContent=n+' ×';b.setAttribute('aria-label','Stop counting '+n);return b}))}}
 
-function show(){$('#sparks').textContent=S.sparks;({today,garden,pets,settings:setts})[tab]()}
+function show(){if(themeNow!==S.settings.theme)setTheme(S.settings.theme);$('#sparks').textContent=S.sparks;({today,garden,pets,settings:setts})[tab]()}
 let last=0;function loop(ms){requestAnimationFrame(loop);if(ms-last<30||document.hidden)return;last=ms;now=ms/1000;if(tab==='today')live.draw(now);if(tab==='pets')model.draw(now)}
 on('state',s=>{S=s;show()});on('cheer',c=>{S=c.state;show();if(tab==='today'&&live.p&&!live.p.pw&&['water','eye','stretch','focus','escape'].includes(c.kind)){const p=live.p;p.set('party');setTimeout(()=>p.set(p.home),2200)}});on('tab',open);
 addEventListener('resize',()=>{if(S&&tab==='garden')garden()});
