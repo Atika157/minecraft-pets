@@ -25,3 +25,7 @@ The rules are in `src-tauri/src/brain.rs`. The pets are drawn in `ui/models.js`,
 ## Credits
 
 Rani began as the bee from [Pip](https://github.com/AbdullahZafs/pip-pet) by Abdullah Zafar, used under the MIT licence. The full notice is in `ui/models.js`. Drawing uses three.js (MIT). The fonts are Nunito and Pixelify Sans (SIL Open Font License).
+
+## Licence
+
+Mitti is open source under the [MIT licence](LICENSE). The bee, three.js and the fonts keep their own licences, listed above.
