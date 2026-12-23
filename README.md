@@ -32,7 +32,7 @@ After that, updates are one click in Settings. Every version is on the [releases
 - Make them bigger or smaller, and pick a light or dark theme and one of four colours, in Settings.
 - Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` (`Control + Option + D` on a Mac) logs a glass from anywhere.
 
-To know what you opened, the app looks at the name of the app in front and the title of its window. Titles are checked on your computer, then forgotten: they are never saved or sent, and private browser windows are skipped. You can turn the comments off in Settings.
+To know what you opened, the app looks at the name of the app in front and the title of its window. Titles are checked on your computer, then forgotten: they are never saved or sent, and private browser windows are skipped (except in Safari, which does not tell apps which windows are private). You can turn the comments off in Settings.
 
 Everything is saved in one file on your computer. The app only goes online to look for updates on GitHub, and you can turn that off in Settings.
 
