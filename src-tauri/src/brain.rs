@@ -5,6 +5,7 @@
 //   away     no input for 5 minutes               -> everyone naps
 //   angry    MORE than `angry_min` (7) minutes of scrolling
 //   worried  a scroll site open for 1 minute      -> Scrollu arrives
+//   sad      a scroll site is open                -> at once, even at bedtime or during focus
 //   bed      past bedtime
 //   thirsty  no glass for `water_min` minutes
 //   tired    `eye_min` minutes without a 20 second break
@@ -209,7 +210,7 @@ pub struct Brain {
     scroll: u64,
     off: u64,
     escaped: bool,
-    site: Option<String>,
+    pub site: Option<String>,
     focus_end: i64,
     pub dirty: bool,
     pub put_away: bool,
@@ -497,6 +498,8 @@ impl Brain {
             "angry"
         } else if scrolling && self.scroll >= s.scrollu_min * 60 {
             "worried"
+        } else if scrolling {
+            "sad"
         } else if busy {
             "happy"
         } else if self.bedtime(c) {
@@ -540,7 +543,7 @@ mod tests {
     fn angry_only_after_more_than_7_minutes() {
         let mut l = Life::at(12, 0);
         l.live(59, reels());
-        assert_eq!(l.b.reason, "happy");
+        assert_eq!(l.b.reason, "sad");
         l.live(1, reels());
         assert_eq!(l.b.reason, "worried");
         l.live(6 * 60, reels());
@@ -549,6 +552,21 @@ mod tests {
         assert_eq!(l.b.reason, "angry");
         l.live(1, work());
         assert_eq!(l.b.reason, "happy", "they calm down the moment you stop");
+    }
+    #[test]
+    fn sad_the_moment_a_scroll_site_opens() {
+        for hour in [12, 23] {
+            let mut l = Life::at(hour, 45);
+            l.b.tick(&l.c, &reels()); // no time has passed at all
+            assert_eq!(l.b.reason, "sad");
+            l.b.tick(&l.c, &work());
+            assert_ne!(l.b.reason, "sad");
+            assert_eq!(l.b.saved.sparks, 0, "a glance earns nothing");
+        }
+        let mut l = Life::at(12, 0);
+        l.b.hush(&l.c, 30);
+        l.b.tick(&l.c, &reels());
+        assert_eq!(l.b.reason, "happy", "quiet time is quiet");
     }
     #[test]
     fn closing_reels_earns_two_sparks_once() {
@@ -566,7 +584,7 @@ mod tests {
         assert_eq!(l.b.reason, "angry");
         l.live(120, work());
         l.live(30, reels());
-        assert_eq!(l.b.reason, "happy", "two whole minutes away starts again");
+        assert_eq!(l.b.reason, "sad", "two whole minutes away starts again");
     }
     #[test]
     fn scrollu_eats_one_block_a_minute_after_ten() {
@@ -754,7 +772,7 @@ mod tests {
         (s.scrollu_min, s.angry_min) = (3, 7);
         l.b.change(&l.c, s.clone());
         l.live(2 * 60 + 50, reels());
-        assert_eq!(l.b.reason, "happy");
+        assert_eq!(l.b.reason, "sad");
         l.live(15, reels());
         assert_eq!(l.b.reason, "worried");
         s.scrollu_min = 50;

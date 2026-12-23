@@ -255,7 +255,7 @@ PETS.panda=(root,m,fit=0)=>{const g=G(root),mats=[],W1=['#fffdf8','#f3ece6'],K1=
  if(fit)FITS.panda[fit]({head:H,sit:S,walk:N});
  return{sitP:sit,walkP:walk,lieP:lie,arms,legsP:legs,head,ears,snack,zs,mats}};
 /* sitting, munching, waddling and napping */
-function pandaPose(p,t,walk){const q=p.p,i=p.in,m=p.mood,up=!!walk||p.y>0,nap=m==='asleep'&&!up?(p.nap||0)%2:-1,s=Math.sin(t*2+p.seed);
+function pandaPose(p,t,walk){const q=p.p,i=p.in,m=faceOf(p.mood),up=!!walk||p.y>0,nap=m==='asleep'&&!up?(p.nap||0)%2:-1,s=Math.sin(t*2+p.seed);
  q.sitP.visible=!up&&nap!==0;q.walkP.visible=up;q.lieP.visible=nap===0;q.head.position.set(...(up?[0,8.4,7]:nap===0?[0,.9,6.6]:[0,10.7,.8]));q.head.rotation.set(nap===1?.38:0,0,nap===0?.12:m==='love'?s*.12:nap<0?s*.035:.1);
  if(up)i.rotation.z+=Math.sin(t*7+p.seed)*.07;q.legsP.forEach((l,k)=>l.rotation.x=walk?(k%3?1:-1)*Math.sin(t*8)*.5:0);q.ears.forEach((e,k)=>e.rotation.z=(k?-1:1)*(.1+Math.max(0,Math.sin(t*1.3+k+p.seed)-.93)*4));
  let e=p.eat,u=0;if(e){u=Math.max(0,(t-e.t)/e.d);if(u>=1){p.eat=e=null;p.eaten=(p.eaten||0)+1;if(p.fed)p.fed()}}
@@ -331,7 +331,7 @@ FITS.foxi=[null,
  a=>{const M=['#8fd3ff','#7cc6f5'],C=['#ffffff','#eef6ff'];a.head([0,8.5,1.4],[8.4,.9,1.7],M);[-1,1].forEach(s=>{a.head([s*6.2,7,.8],[1.1,3.6,1.7],M);a.head([s*6.5,4,.4],[1.6,4.2,4.4],C);a.head([s*7.4,4,.4],[.9,3.4,3.6],M);a.head([s*7.95,4,.4],[.25,2.4,.5],C);a.head([s*7.95,4,.4],[.25,.5,2.4],C);[-.8,.8].forEach(z=>[-.8,.8].forEach(y=>a.head([s*7.95,4+y,.4+z],[.25,.5,.5],C)))})},
  a=>{const Y=['#ffe58a','#ffd95c'];[[0,3.4],[-2.2,2.3],[2.2,2.3]].forEach(([x,h])=>a.head([x,8+h/2,3],[1.3,h,1.3],['#c9ffe9','#a9f5d8']));a.head([0,8.4,3],[6.4,1,1.7],Y);a.sit([0,9.6,5.2],[1.6,1.6,.5],Y)}];
 const foxUp=q=>{q.sitF.visible=q.curlF.visible=q.zs.visible=false;q.walkF.visible=true;q.head.position.set(0,8.8,6.2);q.head.rotation.set(0,0,0);q.shut.visible=false;q.open.visible=true};
-function foxPose(p,t,walk){const q=p.p,i=p.in,m=p.mood,up=!!walk||p.y>0,nap=m==='asleep'&&!up,s=Math.sin(t*2+p.seed),w=walk?Math.sin(t*10)*.6:0;
+function foxPose(p,t,walk){const q=p.p,i=p.in,m=faceOf(p.mood),up=!!walk||p.y>0,nap=m==='asleep'&&!up,s=Math.sin(t*2+p.seed),w=walk?Math.sin(t*10)*.6:0;
  q.sitF.visible=!up&&!nap;q.walkF.visible=up;q.curlF.visible=nap;q.head.position.set(...(up?[0,8.8,6.2]:nap?[-1.2,1.3,2.2]:[0,11,1.6]));
  q.head.rotation.set(nap?.08:m==='tired'?.2:0,nap?.18:0,up?0:nap?.08:m==='happy'?.2+s*.025:m==='love'?.22*Math.sin(t*2.4):m==='party'?0:.06);
  const peek=(t*.13+p.seed)%1>.72;q.open.visible=m==='happy'?up||peek:m!=='asleep'&&m!=='party';q.shut.visible=!q.open.visible;
@@ -386,7 +386,7 @@ FITS.malai=[null,
  a=>{const C=['#5b8fd9','#5488d3'],Y=['#ffd257','#ffd257'];a.sit([0,2.6,-.4],[8.2,4.8,6.8],C);a.sit([0,5.6,2.9],[4.4,2.8,.5],C);[-1,1].forEach(s=>{a.sit([s*1.9,7.2,2.9],[.9,2.4,.5],C);a.sit([s*1.9,6.4,3.2],[.8,.8,.2],Y)});a.sit([0,5.4,3.2],[1.8,1.4,.2],['#7fabea','#7fabea']);a.walk([0,3.8,-1.8],[6.8,4.6,6.4],C)},
  a=>{const O=['#ff9a3c','#fb9234'],V=['#57b05c','#4fa854'];a.head([0,8.3,1.7],[9.6,.8,1.6],O);[-1,1].forEach(s=>{a.head([s*5.2,7.2,1.7],[.8,2.8,1.6],O);a.head([s*5.6,4,.4],[1.3,3.8,4],['#fff6e6','#fff1dc']);a.head([s*6.4,4,.4],[.8,3,3.2],O);a.head([s*6.9,4.9,.4],[.2,.8,1.4],V)})},
  a=>{const Y=['#ffe58a','#ffdf78'];a.head([0,8.4,3],[5.6,.8,1.4],Y);[[-1,9.2,1.2,1.4],[-1.3,10.3,1.1,1.4],[-.8,11.4,1.4,.9],[0,9,1.2,.9]].forEach(([x,y,w,h])=>a.head([x+.4,y,3],[w,h,1],Y));a.sit([0,6.9,3],[1.4,1.4,.4],Y)}];
-function malaiPose(p,t,walk){const q=p.p,i=p.in,m=p.mood,up=!!walk||p.y>0,nap=m==='asleep'&&!up,s=Math.sin(t*2+p.seed),h=walk?Math.abs(Math.sin(t*6)):0;
+function malaiPose(p,t,walk){const q=p.p,i=p.in,m=faceOf(p.mood),up=!!walk||p.y>0,nap=m==='asleep'&&!up,s=Math.sin(t*2+p.seed),h=walk?Math.abs(Math.sin(t*6)):0;
  q.sitB.visible=!up&&!nap;q.hopB.visible=up;q.loafB.visible=nap;q.head.position.set(...(up?[0,5.6,4]:nap?[0,1.3,2]:[0,6.5,.6]));if(walk){i.position.y+=h*3.4;i.rotation.x=(.5-h)*.22}
  q.head.rotation.set(nap?.1:m==='tired'?.16:0,0,up||nap?0:m==='love'?.16*Math.sin(t*2.4):-.07+s*.05);
  const blink=(t*.31+p.seed)%1>.95;q.shut.visible=m==='asleep'||m==='party'||blink&&m!=='love';q.open.visible=!q.shut.visible;
@@ -422,6 +422,10 @@ function picnic(parent){const g=G(parent),w=23,mats=[],top=tex('picnic',46,32,c=
 const MOVES={
  scrollu(p,k,b){p.p.jaw.scale.y=1+Math.abs(Math.sin(k*14))*b*.9;p.in.rotation.x=b*.3;p.p.arms.forEach((a,i)=>a.rotation.x=-b*1.8)}
 };
+/* under the eyes: how far apart, how high, how far forward. Big tears roll down from here when a pet is sad */
+const CRY={toffee:[3.9,3.2,4.35],panda:[4.4,2.6,6.6],foxi:[3.4,3,4.5],malai:[3.2,2.6,4.4],rani:[3,5,5.2]};
+/* a sad pet wears the worried face, hangs its head and cries */
+const faceOf=m=>m==='sad'?'worried':m;
 /* where the red anger mark floats, beside each head */
 const MAD={toffee:[7.6,8.6,3.4],panda:[8.6,8.8,3.4],foxi:[7.6,7.6,3.4],malai:[7,8.4,3.2],rani:[6.6,11.4,4]};
 /* Glues the boxes of each body part into one shape, so a pet needs few drawing calls. All the little
@@ -449,7 +453,7 @@ const unglue=g=>g.traverse(o=>{if(o.glued)o.geometry.dispose()});
 /* a model nobody will see again: taking it out of the scene alone would leave its shape in memory */
 const scrap=g=>{unglue(g);if(g.parent)g.parent.remove(g)};
 function make(parent,id,mood='happy'){const p={id,mood,g:G(parent),mv:null,seed:Math.random()*9};
- p.set=m=>{p.mood=m;if(p.in){unglue(p.in);p.g.remove(p.in)}p.in=G(p.g);p.p=PETS[id](p.in,m,p.look==null?p.fit||0:p.look);if(m==='angry'&&MAD[id]){const a=p.mad=G(p.p.head||p.in,...MAD[id]);[-1,1].forEach(x=>[-1,1].forEach(y=>{B(a,x*1.1,y*.55-.25,0,1.4,.5,.4,'#ff3b4e',true);B(a,x*.55,y*1.1-.7,0,.5,1.4,.4,'#ff3b4e',true)}))}else p.mad=null;glue(p.in,p.p)};p.set(mood);return p}
+ p.set=m=>{p.mood=m;if(p.in){unglue(p.in);p.g.remove(p.in)}p.in=G(p.g);p.p=PETS[id](p.in,faceOf(m),p.look==null?p.fit||0:p.look);if(m==='angry'&&MAD[id]){const a=p.mad=G(p.p.head||p.in,...MAD[id]);[-1,1].forEach(x=>[-1,1].forEach(y=>{B(a,x*1.1,y*.55-.25,0,1.4,.5,.4,'#ff3b4e',true);B(a,x*.55,y*1.1-.7,0,.5,1.4,.4,'#ff3b4e',true)}))}else p.mad=null;p.cry=null;if(m==='sad'&&CRY[id]){const [x,y,z]=CRY[id],a=p.cry=G(p.p.head||p.in);[-1,1].forEach(s=>[0,1].forEach(k=>{const d=G(a,s*x,y,z);B(d,0,0,0,1.1,1.3,.5,TEAR);B(d,0,1.3,0,.6,.6,.5,'#a9e2fb');d.at=k/2+(s>0?.22:0);d.top=y}))}glue(p.in,p.p)};p.set(mood);return p}
 const standUp=q=>{q.neck.position.set(0,10.2,6);q.tail.position.set(0,8,-5.6)};
 /* music notes for anyone wearing headphones */
 function notes(p,t){const on=p.fit===5&&p.look==null&&p.mood==='happy'&&!p.eat&&p.mv==null;if(on&&!p.notes){p.notes=G(p.g);['#ff7fb0','#8f7bf0','#3cc8a0'].forEach(c=>{const n=G(p.notes);B(n,0,0,0,1.5,1,.7,c,true);B(n,.6,.6,0,.45,3,.5,c,true);B(n,1.3,2.9,0,1.6,.7,.5,c,true)})}
@@ -467,12 +471,13 @@ function pose(p,t,walk){const i=p.in,m=p.mood,s=t*(m==='party'?7:m==='asleep'?1.
  if(p.p.walkP)pandaPose(p,t,walk);if(p.p.walkF)foxPose(p,t,walk);if(p.p.hopB)malaiPose(p,t,walk);
  if(p.id==='rani'&&m!=='asleep')i.position.y+=1+Math.sin(t*2.4)*.7;
  if(p.p.wings&&p.id!=='mithu')p.p.wings.forEach((w,k)=>w.rotation.z=(k?1:-1)*(m==='asleep'?-.5:.6+Math.sin(t*28)*.32));
+ if(m==='sad'){const sob=Math.max(0,Math.sin(t*1.7+p.seed))**6*Math.sin(t*26)*.18;i.scale.y=.95+Math.sin(t*1.7+p.seed)*.02;i.position.x+=sob;if(p.p.head){p.p.head.rotation.x+=.2;p.p.head.rotation.z+=Math.sin(t*.9+p.seed)*.07;0}else i.rotation.x=.16;
+  if(p.cry)p.cry.children.forEach(d=>{const k=(t*.55+d.at)%1;d.position.y=d.top-k*k*7;d.scale.setScalar(Math.max(.01,Math.min(1,k*6)*(k>.8?(1-k)*5:1)))})}
  if(p.mv!=null){const k=Math.min(1,(t-p.mv)/1.8);if(k>=1){p.mv=null;p.mf=null;p.set(p.mood)}else (p.mf||MOVES[p.id])(p,k,Math.sin(k*Math.PI))}
  notes(p,t);if(p.pw)powerStep(p,t)}
 
 /* ---------- drawing: one 3D renderer shared by every canvas ---------- */
-/* a sharp screen does not need smoothing, which takes four times the memory */
-const R=new THREE.WebGLRenderer({antialias:(devicePixelRatio||1)<2,alpha:true,powerPreference:'low-power'});
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function scene(){const s=new THREE.Scene();s.amb=new THREE.AmbientLight('#ffffff',.66);s.add(s.amb);s.sun=new THREE.DirectionalLight('#fff3dc',.52);s.sun.position.set(-7,12,14);s.add(s.sun);return s}
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,400);

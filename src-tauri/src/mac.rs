@@ -77,10 +77,10 @@ pub fn front(read_tabs: bool) -> Option<Front> {
     }
     // the title is the second best way to know, if the person has allowed that
     let title = if url.is_none() && read_tabs && titles { title(pid) } else { String::new() };
-    // looking through every window costs more than the rest together, so not every second
+    // looking through every window costs more than the rest together, so only every third second
     static FULL: Mutex<(i32, u8, bool)> = Mutex::new((0, 0, false));
     let mut f = FULL.lock().unwrap_or_else(|e| e.into_inner());
-    *f = if f.0 == pid && f.1 < 2 { (pid, f.1 + 1, f.2) } else { (pid, 0, full_screen(pid)) };
+    *f = if f.0 == pid && f.1 < 5 { (pid, f.1 + 1, f.2) } else { (pid, 0, full_screen(pid)) };
     // the names sites.rs knows from Windows
     let exe = match name.as_str() {
         "Google Chrome" => "chrome".into(),
@@ -296,10 +296,19 @@ static REST: Mutex<Option<Instant>> = Mutex::new(None);
 
 fn address(id: &str, name: &str, codes: (Code, Code)) -> Option<String> {
     let mut rest = REST.lock().unwrap_or_else(|e| e.into_inner());
+    // while the browser is too busy to answer, the page is most likely still the same one
+    static LAST: Mutex<Option<(String, String)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let same = |l: &Option<(String, String)>| l.as_ref().filter(|(b, _)| b == id).map(|(_, u)| u.clone());
     if rest.is_some_and(|t| t > Instant::now()) || ASKING.load(Ordering::Relaxed) {
-        return None;
+        return same(&last);
     }
     let got = read(id, codes);
+    match &got {
+        Ok(url) => *last = url.clone().map(|u| (id.to_string(), u)),
+        Err(NOT_ALLOWED | NOT_ASKED_YET) => *last = None,
+        Err(_) => {}
+    }
     let blind = match got {
         // no need to ask for more if we may read the title already
         Err(e @ (NOT_ALLOWED | NOT_ASKED_YET)) if !may_see(false) => Some((id.to_string(), Blind { browser: name.into(), denied: e == NOT_ALLOWED, titles: false })),
@@ -313,7 +322,7 @@ fn address(id: &str, name: &str, codes: (Code, Code)) -> Option<String> {
     if got.is_err() {
         *rest = Some(Instant::now() + Duration::from_secs(5));
     }
-    got.ok().flatten()
+    got.unwrap_or_else(|_| same(&last))
 }
 /// The last browser we could not look into. It stays until we can, so our own window can show it.
 pub fn blind() -> Option<Blind> {

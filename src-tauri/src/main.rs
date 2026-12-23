@@ -377,9 +377,9 @@ fn follow_mouse(app: AppHandle) {
     let mut place = None; // where the strip is; looked up once a second, not every time
     let mut near = true; // far from every pet there is no hurry
     loop {
-        thread::sleep(Duration::from_millis(if near { 33 } else { 80 }));
+        thread::sleep(Duration::from_millis(if near { 16 } else { 50 }));
         n = n.wrapping_add(1);
-        if place.is_none() || n % if near { 30 } else { 12 } == 0 {
+        if place.is_none() || n % if near { 60 } else { 20 } == 0 {
             let Some(w) = app.get_webview_window("strip") else { return };
             if !w.is_visible().unwrap_or(false) {
                 thread::sleep(Duration::from_millis(400));
@@ -401,7 +401,7 @@ fn follow_mouse(app: AppHandle) {
             solid = Some(on);
         }
         // they turn their heads slowly: small moves and quick repeats would change nothing
-        if n % 3 == 0 && (x - last.0).abs() >= 12.0 && !s.asleep.load(Ordering::Relaxed) {
+        if n % if near { 5 } else { 2 } == 0 && (x - last.0).abs() >= 8.0 && !s.asleep.load(Ordering::Relaxed) {
             last = (x, y);
             let _ = app.emit_to("strip", "mouse", (x, y));
         }
@@ -410,21 +410,29 @@ fn follow_mouse(app: AppHandle) {
 fn heartbeat(app: AppHandle) {
     let (mut told, mut n) = (String::new(), 0u32);
     loop {
-        thread::sleep(Duration::from_secs(1));
+        // the browser is looked at twice a second, so the pets react at once; the rest of the
+        // work is done once a second, or right away when a scroll site opens or closes
+        let mut seen = Seen::default();
+        for _ in 0..2 {
+            thread::sleep(Duration::from_millis(500));
+            let (sites, watching, was) = {
+                let b = brain(&app);
+                (b.saved.settings.sites.clone(), b.saved.settings.scroll_on, b.site.is_some())
+            };
+            let front = watch::front(watching);
+            seen = Seen {
+                idle: watch::idle(),
+                full: front.as_ref().is_some_and(|f| f.full),
+                site: front.and_then(|f| match &f.url {
+                    Some(u) => sites::find_url(u, &sites),
+                    None => sites::find(&f.exe, &f.title, &sites),
+                }),
+            };
+            if watching && seen.site.is_some() != was {
+                break;
+            }
+        }
         n = n.wrapping_add(1);
-        let (sites, watching) = {
-            let s = &brain(&app).saved.settings;
-            (s.sites.clone(), s.scroll_on)
-        };
-        let front = watch::front(watching);
-        let seen = Seen {
-            idle: watch::idle(),
-            full: front.as_ref().is_some_and(|f| f.full),
-            site: front.and_then(|f| match &f.url {
-                Some(u) => sites::find_url(u, &sites),
-                None => sites::find(&f.exe, &f.title, &sites),
-            }),
-        };
         let c = Clock::real();
         let (cheer, key) = {
             let mut b = brain(&app);

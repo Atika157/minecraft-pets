@@ -10,7 +10,7 @@ let S=null,mob=[],now=0,seen=true,unit=PX,WW=300,H=LOW,floor=2.5;
 let visit=0,held=null,mouse=null,lookT=-9,rest=0,villain=null,chase=false,picnicG=null,picnicEnd=0,nextTalk=20,nextAsk=0,asking='';
 const balls=[],foods=[],blocks=[],groundG=G(world);
 const get=id=>mob.find(p=>p.id===id),name=p=>CAST[p.id].name,edge=()=>WW/2-7,calm=()=>S&&S.reason==='happy'||S&&['thirsty','tired','stretch'].includes(S.reason);
-const MOOD={away:'asleep',bed:'asleep',angry:'angry',worried:'worried',thirsty:'thirsty',tired:'tired',stretch:'happy',happy:'happy'};
+const MOOD={away:'asleep',bed:'asleep',sad:'sad',angry:'angry',worried:'worried',thirsty:'thirsty',tired:'tired',stretch:'happy',happy:'happy'};
 
 /* ---------- size and drawing ---------- */
 /* only the part of the strip where somebody is gets drawn: [left, right] in screen pixels.
@@ -44,7 +44,7 @@ const move=(p,f)=>{if(!p||p.pw||p.y||p===held)return;p.eat=null;p.to=p.x;p.mf=f;
 const wake=p=>{if(p&&p.napping){p.napping=false;feel(p);if(p.id==='toffee')move(p,GEST.toffee)}};
 
 /* ---------- one bubble at a time ---------- */
-let who=null,until=0;const bub=$('#bubble'),ans=$('#answer');
+let who=null,until=0,begged=false;const bub=$('#bubble'),ans=$('#answer');
 function say(p,text,secs=5,label,act){if(!p)return;who=p;until=now+secs;$('#words').textContent=text;bub.classList.toggle('mad',S.reason==='angry');ans.hidden=!label;ans.textContent=label||'';ans.onclick=act||null;bub.hidden=true;void bub.offsetWidth;bub.hidden=false}
 const hush=()=>{bub.hidden=true;who=null;asking=''},line=(p,k)=>pick(CAST[p.id].say[k]);
 function talk(p,k,secs,label,act){if(p)say(p,line(p,k),secs,label,act)}
@@ -57,7 +57,9 @@ function placeBubble(){if(bub.hidden)return;if(now>until&&asking!=='rest'||!mob.
 const hearts=p=>{const k=S.settings.size/100;heartsAt(document.body,sx(p.x+10),sy(p.y+p.fly+(p.id==='rani'?10:13)),k)};
 function chatter(){if(rest){const n=Math.ceil(rest-now);if(n<=0){rest=0;hush();call('deed',{kind:'eye'})}else if(who)$('#words').textContent='Look far away. '+n;return}
  if(!S||!mob.length||held)return;const r=S.reason;
- if(r==='angry'||r==='worried'){if(now>nextAsk){nextAsk=now+(r==='angry'?9:45);talk(pick(mob),r,6)}}
+ /* macOS has to allow it before they can notice any scrolling, so they ask for that themselves, once */
+ if(S.blind&&!begged&&calm()&&!S.quiet&&!S.focus_left&&bub.hidden&&now>4){begged=true;const p=pick(mob);wake(p);asking='see';return say(p,`I can’t see ${S.blind.browser}, so I won’t notice when you scroll.`,40,S.blind.denied?'Open settings':'Let me look',()=>{hush();call('ask_to_see')})}
+ if(r==='angry'||r==='worried'||r==='sad'){if(now>=nextAsk){nextAsk=now+(r==='angry'?9:r==='sad'?25:45);talk(pick(mob),r,6)}}
  else if(ASK[r]){if(now>nextAsk){nextAsk=now+240;asking=r;const p=pick(mob);wake(p);talk(p,r,25,...ASK[r])}}
  else if(r==='bed'){if(now>nextAsk){nextAsk=now+900;talk(pick(mob),'bed',7)}}
  else if(r==='happy'&&!S.quiet&&!S.focus_left&&S.settings.tricks&&now>nextTalk){nextTalk=now+420+Math.random()*300;const p=pick(mob.filter(p=>!p.napping));if(p)talk(p,'happy',4.5)}}
@@ -66,8 +68,8 @@ function chatter(){if(rest){const n=Math.ceil(rest-now);if(n<=0){rest=0;hush();c
 function state(s){const old=S;S=s;const first=!old;
  if(first||old.settings.size!==s.settings.size||old.settings.ground!==s.settings.ground)resettle();
  if(themeNow!==s.settings.theme)setTheme(s.settings.theme);cast();
- if(first||old.reason!==s.reason){if(asking&&asking!=='rest'&&asking!==s.reason)hush();if(rest&&['angry','worried','away'].includes(s.reason)){rest=0;hush()}nextAsk=now+(first?3:.6);
-  if(['worried','angry'].includes(s.reason)){mob.forEach(p=>{p.napping=false;p.y||(p.mv=null)});endPicnic()}
+ if(first||old.reason!==s.reason){if(asking&&asking!=='rest'&&asking!==s.reason)hush();if(rest&&['angry','worried','sad','away'].includes(s.reason)){rest=0;hush()}nextAsk=now+(first?3:s.reason==='sad'?0:.6);
+  if(['sad','worried','angry'].includes(s.reason)){mob.forEach(p=>{clearTimeout(p.tm);p.napping=false;p.y||(p.mv=null)});endPicnic()}
   else if(villain&&!chase){chase=true;mob.forEach(p=>p.napping=false)}
   feelAll()}
  /* Scrollu is here for as long as the scrolling lasts, if the settings allow it */
@@ -153,11 +155,12 @@ function drop(){if(!held)return;const p=held,d=down;held=down=null;document.body
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 addEventListener('contextmenu',e=>{e.preventDefault();drop();call('open_menu')});
 
-/* 30 pictures a second while something happens, 10 when it is calm, 4 while they sleep, none while hidden */
-let last=0,gap=33,timer=0;const next=()=>{clearTimeout(timer);timer=setTimeout(()=>requestAnimationFrame(loop),seen?Math.max(0,gap-8):500)};
+/* every picture the screen can show while something moves, 30 a second when it is calm, 20 while
+   they sleep, none while hidden. Fewer than that looks broken. */
+let last=0,gap=0,timer=0,frame=0;const next=()=>{clearTimeout(timer);cancelAnimationFrame(frame);const go=()=>frame=requestAnimationFrame(loop);if(seen&&!gap)go();else timer=setTimeout(go,seen?gap-10:500)};
 /* somebody touched them: do not wait for the next slow picture */
-const hurry=()=>{if(gap>33){gap=33;next()}};
-function loop(ms){next();if(!seen||!S)return;const dt=Math.min(gap>40?.15:.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?33:MOOD[S.reason]==='asleep'&&bub.hidden?250:100;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
+const hurry=()=>{if(gap){gap=0;next()}};
+function loop(ms){next();if(!seen||!S)return;const dt=Math.min(.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?0:MOOD[S.reason]==='asleep'?50:33;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
 on('state',s=>{const r=S&&S.reason;state(s);if(r!==s.reason)hurry()});on('cheer',c=>{cheer(c);hurry()});on('play',w=>{hurry();const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
 on('mouse',([x,y])=>{if(!held)mouse={x:(x-innerWidth/2)/unit,y:0}});on('seen',v=>{seen=v;if(v)sent=''});
 addEventListener('resize',()=>{if(S)resettle()});

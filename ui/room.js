@@ -26,7 +26,10 @@ function stand(c,H=29,mid=11){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',s
  draw(t){if(!v.p||!c.clientWidth)return;v.yaw+=(v.want-v.yaw)*.15;v.p.g.rotation.y=v.yaw+Math.sin(t*.6)*.12;pose(v.p,still?.4:t,false);paint(c,s,H,mid,[13,18,34])}};
  c.onpointermove=e=>{const r=c.getBoundingClientRect();v.want=((e.clientX-r.left)/r.width-.5)*(e.buttons?6.2:1.6)};c.onpointerleave=()=>v.want=0;return v}
 const live=stand($('#live'),34,13.5),model=stand($('#model'));
-function photo(c,id,fit){const k=id+fit;if(c.k===k||!c.clientWidth)return;c.k=k;const sc=scene(),p=make(sc,id);p.fit=fit;p.set('happy');p.seed=0;pose(p,0,false);paint(c,sc,28,10.5,[13,18,34]);scrap(p.g)}
+/* pictures wait in a line and are made between frames, so buttons and pages never wait for them */
+const line=[];function photo(c,id,fit){const k=id+fit;if(c.k===k||!c.clientWidth)return;c.k=k;line.push(()=>c.k===k&&develop(c,id,fit))}
+function pictures(){const t=performance.now();while(line.length&&performance.now()-t<5)line.shift()()}
+function develop(c,id,fit){const sc=scene(),p=make(sc,id);p.fit=fit;p.set('happy');p.seed=0;pose(p,0,false);paint(c,sc,28,10.5,[13,18,34]);scrap(p.g)}
 
 /* the little 3D model on every outfit and power card. Outfits turn, powers play again and again.
    Point at a card and it spins all the way round. Models are kept, so going back to a pet is quick. */
@@ -34,7 +37,7 @@ const MINI={};let turnN=0;
 /* the outfit cards of one pet are 11 models; let them go when you leave the page */
 const dropMinis=()=>Object.keys(MINI).forEach(k=>{scrap(MINI[k].p.g);delete MINI[k]});
 function mini(id,fit,pow){const k=`${id} ${fit} ${pow}`;if(MINI[k])return MINI[k];const s=scene(),p=make(s,id);p.fit=fit;p.home='happy';p.set('happy');p.seed=0;return MINI[k]={s,p,spin:0,from:0,view:pow===4?[38,13]:pow===3?[32,10]:pow>0?[27,10]:pow===0?[27,11]:id==='rani'?[19,8.5]:id==='malai'?[21,9]:[23,10]}}
-function minis(t){turnN++;$$('.grid canvas').forEach((c,i)=>{if(c.done&&(still||(i+turnN)%2))return;const r=c.getBoundingClientRect();if(c.done&&(r.bottom<0||r.top>innerHeight))return;
+function minis(t){turnN++;let fresh=1;$$('.grid canvas').forEach((c,i)=>{if(!MINI[`${who} ${+c.dataset.fit} ${+c.dataset.pow}`]&&fresh--<=0)return;if(c.done&&(still||(i+turnN)%2))return;const r=c.getBoundingClientRect();if(c.done&&(r.bottom<0||r.top>innerHeight))return;
  const pow=+c.dataset.pow,m=mini(who,+c.dataset.fit,pow),p=m.p,dt=Math.min(.1,t-(m.t||t));m.t=t;c.done=true;
  if(still){if(pow>=0&&!p.pw)power(p,pow,0);pose(p,pow<0?.4:LONG[pow]*(pow||who!=='panda'?.45:.17),false)}
  else{if(pow>=0&&!p.pw&&t>m.from){power(p,pow,t);m.from=t+LONG[pow]+1.4}
@@ -44,7 +47,7 @@ function minis(t){turnN++;$$('.grid canvas').forEach((c,i)=>{if(c.done&&(still||
  paint(c,m.s,...m.view,[13,18,34])})}
 
 /* ---------- today ---------- */
-const FEEL={happy:['escape','All good','Everything’s on track','Everyone is happy.'],away:['faint','Napping','See you soon','Move the mouse and they wake up.'],bed:['focus','Bedtime','Time for bed','They are asleep. You should be too.'],thirsty:['water','Thirsty','Time for some water',''],tired:['eye','Tired eyes','Rest your eyes','Look at something far away for 20 seconds.'],stretch:['stretch','Stiff','Time to stretch','Stand up and reach for the ceiling.'],worried:['stretch','Scrolling','Scrollu is here','Close the site now and earn 2 sparks.'],angry:['pink','Angry','That’s enough scrolling','']};
+const FEEL={happy:['escape','All good','Everything’s on track','Everyone is happy.'],away:['faint','Napping','See you soon','Move the mouse and they wake up.'],bed:['focus','Bedtime','Time for bed','They are asleep. You should be too.'],thirsty:['water','Thirsty','Time for some water',''],tired:['eye','Tired eyes','Rest your eyes','Look at something far away for 20 seconds.'],stretch:['stretch','Stiff','Time to stretch','Stand up and reach for the ceiling.'],sad:['water','Sad','You opened a scroll site','Close it and they cheer up.'],worried:['stretch','Scrolling','Scrollu is here','Close the site now and earn 2 sparks.'],angry:['pink','Angry','That’s enough scrolling','']};
 const GO={water:['drop','I drank water'],look:['eye','Start 20 seconds'],stretch:['stretch','I stretched'],focus:['timer','Stop focus']};
 /* the pets count your eye break; if they are hidden, this window counts instead */
 let count=0;function countHere(){clearInterval(count);let n=20;const say=()=>toast(`Look far away. ${n}`);say();count=setInterval(()=>{if(--n>0)return say();clearInterval(count);count=0;call('deed',{kind:'eye'})},1000)}
@@ -101,7 +104,8 @@ function track(){const t=new Date(),from=new Date(t),E=S.today.events||[];from.s
 
 /* ---------- Scrollu ---------- */
 const beast=stand($('#beast'),31,11.5);
-function monster(c,mood){if(c.k===mood||!c.clientWidth)return;c.k=mood;const sc=scene(),p=make(sc,'scrollu',mood);p.seed=0;p.g.rotation.y=-.25;pose(p,.4,false);paint(c,sc,29,11,[13,18,34]);scrap(p.g)}
+function monster(c,mood){if(c.k===mood||!c.clientWidth)return;c.k=mood;line.push(()=>c.k===mood&&portrait(c,mood))}
+function portrait(c,mood){const sc=scene(),p=make(sc,'scrollu',mood);p.seed=0;p.g.rotation.y=-.25;pose(p,.4,false);paint(c,sc,29,11,[13,18,34]);scrap(p.g)}
 function scrollu(){const d=S.today,s=S.settings,here=['worried','angry'].includes(S.reason),n=S.site?S.scroll_secs:0;beast.set('scrollu',0,S.reason==='angry'?'angry':'happy');
  $('#scState').textContent=here?'On your screen right now':!s.scroll_on?'Not watching':S.site?'Getting closer…':'Hiding, for now';$('#scBig').textContent=here?`${time(n)} of scrolling`:!s.scroll_on?'Scrollu is asleep':S.site?`Comes at ${many(s.scrollu_min,'minute')}`:'No scrolling. No Scrollu.';
  $('#scBar').style.width=Math.min(100,n/(s.angry_min*60)*100)+'%';$('#scToday').textContent=time(d.scroll_secs);$('#scWin').textContent=many(d.escape,'time');blind();forms()}
@@ -170,10 +174,11 @@ call('update_info').then(u=>u&&news(u));
 
 function show(){const s=S.settings,id=s.pets[0],won=PRIZES.filter(p=>p.at<=S.sparks).length,n=PRIZES[won],from=won?PRIZES[won-1].at:0;if(themeNow!==s.theme)setTheme(s.theme);if(document.documentElement.dataset.accent!==s.accent)setAccent(s.accent||'berry');fEnd=S.focus_left?Date.now()+S.focus_left*1000:0;clock();
  $('#sparks').textContent=many(S.sparks,'spark');$('#lvl').textContent=n?`Level ${won+1}`:'Top level';$('#nextB').style.width=(n?(S.sparks-from)/(n.at-from)*100:100)+'%';$('#nextN').textContent=n?`${n.at-S.sparks} to ${n.kind==='power'?'a new power':'new clothes'}`:'You have won everything';photo($('#face'),id,s.worn[id]||0);({today,garden,week,pets,scrollu,reminders:forms,settings:forms})[tab]()}
-function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:!['today','pets','garden','scrollu'].includes(tab)?250:!document.hasFocus()||tab==='today'&&live.p&&live.p.mood==='asleep'?100:25);now=ms/1000;if(document.hidden)return;if(tab==='today')live.draw(now);if(tab==='pets')batch(()=>{model.draw(now);minis(now)});if(tab==='scrollu')beast.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
+/* as smooth as the screen while you use it, 30 a second while it only stands there */
+function loop(ms){const go=()=>requestAnimationFrame(loop),still3d=!['today','pets','garden','scrollu'].includes(tab);now=ms/1000;if(document.hidden)setTimeout(go,500);else if(still3d&&!line.length)setTimeout(go,100);else if(!still3d&&!document.hasFocus())setTimeout(go,23);else go();if(document.hidden)return;pictures();if(tab==='today')live.draw(now);if(tab==='pets')batch(()=>{model.draw(now);minis(now)});if(tab==='scrollu')beast.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
 const GOOD={water:'Glass logged. A sunflower grew.',eye:'Eyes rested. A hibiscus opened.',stretch:'Nice stretch. A tulip popped up.',focus:'Focus done. Lavender for you.',escape:'You closed it. Well done.',again:'Nice try. One glass at a time.',rest:'You’re well rested already.',undone:'Taken back.',nothing:'There is nothing to take back.','focus-on':'Focus started. The pets will be quiet.','focus-off':'Focus stopped.'};
 on('state',s=>{S=s;show()});on('cheer',c=>{S=c.state;show();const n=S.sparks-c.before;if(GOOD[c.kind]){const t=GOOD[c.kind]+(n>0?` +${many(n,'spark')}`:'');['water','stretch'].includes(c.kind)?toast(t,'Undo',()=>call('deed',{kind:'undo'})):toast(t)}if(['water','eye','stretch','focus','escape'].includes(c.kind)){if(tab==='today'){live.brief('party',2.2);const L=CAST[live.id].say[c.kind==='stretch'?'stretched':c.kind];if(L)speak(pick(L))}if(tab==='garden')G3.cheer()}});on('tab',open);
-call('get_state').then(s=>{S=s;open(location.hash.slice(1));requestAnimationFrame(loop)});
+call('get_state').then(s=>{S=s;open(location.hash.slice(1));requestAnimationFrame(()=>setTimeout(()=>requestAnimationFrame(loop)))});
 /* for the test page */
 window.ROOM={get S(){return S},get garden(){return G3},open,setNight};
 }
