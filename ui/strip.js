@@ -7,7 +7,8 @@ const $=s=>document.querySelector(s),pick=a=>a[Math.floor(Math.random()*a.length
 const world=scene(),cv=R.domElement,PX=4.9,LOW=46;
 document.body.prepend(cv);R.setClearColor(0,0);
 let S=null,mob=[],now=0,seen=true,unit=PX,WW=300,H=LOW,floor=2.5;
-let visit=0,held=null,mouse=null,lookT=-9,rest=0,villain=null,chase=false,picnicG=null,picnicEnd=0,nextTalk=20,nextAsk=0,asking='';
+let visit=0,held=null,mouse=null,lookT=-9,rest=0,villain=null,chase=false,picnicG=null,picnicEnd=0,nextTalk=60,nextAsk=0,asking='';
+let mouseT=-9,lowT=0,hunt=null,nextHunt=25,chat=null,nextChat=45,nextInvite=300;
 const balls=[],foods=[],blocks=[],groundG=G(world);
 const get=id=>mob.find(p=>p.id===id),name=p=>CAST[p.id].name,edge=()=>WW/2-7,calm=()=>S&&S.reason==='happy'||S&&['thirsty','tired','stretch'].includes(S.reason);
 const MOOD={away:'asleep',bed:'asleep',sad:'sad',angry:'angry',worried:'worried',thirsty:'thirsty',tired:'tired',stretch:'happy',happy:'happy'};
@@ -58,11 +59,47 @@ const hearts=p=>{const k=S.settings.size/100;heartsAt(document.body,sx(p.x+10),s
 function chatter(){if(rest){const n=Math.ceil(rest-now);if(n<=0){rest=0;hush();call('deed',{kind:'eye'})}else if(who)$('#words').textContent='Look far away. '+n;return}
  if(!S||!mob.length||held)return;const r=S.reason;
  /* macOS has to allow it before they can notice any scrolling, so they ask for that themselves, once */
- if(S.blind&&!begged&&calm()&&!S.quiet&&!S.focus_left&&bub.hidden&&now>4){begged=true;const p=pick(mob);wake(p);asking='see';return say(p,`I can’t see ${S.blind.browser}, so I won’t notice when you scroll.`,40,S.blind.denied?'Open settings':'Let me look',()=>{hush();call('ask_to_see')})}
+ if(S.blind&&!begged&&(calm()||r==='bed')&&!S.quiet&&!S.focus_left&&bub.hidden&&now>4){begged=true;const p=pick(mob);wake(p);asking='see';return say(p,`I can’t see ${S.blind.browser}, so I won’t notice when you scroll.`,40,S.blind.denied?'Open settings':'Let me look',()=>{hush();call('ask_to_see')})}
  if(r==='angry'||r==='worried'||r==='sad'){if(now>=nextAsk){nextAsk=now+(r==='angry'?9:r==='sad'?25:45);talk(pick(mob),r,6)}}
  else if(ASK[r]){if(now>nextAsk){nextAsk=now+240;asking=r;const p=pick(mob);wake(p);talk(p,r,25,...ASK[r])}}
  else if(r==='bed'){if(now>nextAsk){nextAsk=now+900;talk(pick(mob),'bed',7)}}
- else if(r==='happy'&&!S.quiet&&!S.focus_left&&S.settings.tricks&&now>nextTalk){nextTalk=now+420+Math.random()*300;const p=pick(mob.filter(p=>!p.napping));if(p)talk(p,'happy',4.5)}}
+ else if(r==='happy'&&!S.quiet&&!S.focus_left&&S.settings.tricks&&!chat&&bub.hidden&&now>nextTalk){nextTalk=now+150+Math.random()*150;const p=pick(mob.filter(p=>!p.napping));if(p)talk(p,'happy',4.5)}}
+
+/* ---------- comments, chats and games ---------- */
+const said=[];
+/* a line nobody has said lately, with the app's name filled in */
+function fresh(L,r={}){L=L.filter(x=>r.name||!x.includes('{app}'));const N=L.filter(x=>!said.includes(x)),x=pick(N.length?N:L);said.push(x);if(said.length>24)said.shift();return x.replace('{app}',r.name).replace('{m}',r.mins)}
+const free=()=>mob.filter(p=>p!==held&&!p.pw&&!p.y&&!p.vy&&!p.eat),awake=()=>free().filter(p=>!p.napping),idle=()=>calm()&&!asking&&!rest&&!held&&!villain&&!S.quiet;
+const FUN=()=>({toffee:[GEST.toffee],rani:[GEST.rani],panda:Object.values(PLAY),foxi:Object.values(FOXY),malai:Object.values(HOPPY)});
+const trick=p=>move(p,pick(FUN()[p.id]));
+/* you opened something, or have been at it for a while */
+function remark(r){if(S&&seen&&S.reason==='bed'&&bub.hidden&&!held&&!S.quiet&&mob.length)return say(pick(mob),fresh(LATE[['write','code','design'].includes(r.kind)?'work':r.kind]||LATE.other),5);
+ if(!S||!seen||!idle()||S.focus_left&&r.what==='open')return;const p=pick([awake(),free(),mob.filter(p=>p!==held&&!p.pw)].find(L=>L.length)||[]);if(!p)return;wake(p);chat=null;const T=TALK[p.id],keep=r.what==='keep';
+ let k=keep?r.kind==='study'?'keepStudy':'keepWork':r.kind;if(['write','code','design'].includes(k)&&Math.random()<.5)k='work';
+ say(p,fresh(T[k]||T.other,r),keep?7:5.5);nextTalk=Math.max(nextTalk,now+60);
+ if(keep){awake().forEach(q=>brief(q,'party',3));hearts(p)}else if(k==='study'){brief(p,'love',3);hearts(p)}else if(k==='music')awake().forEach(q=>brief(q,'party',5));else if(k==='scroll')brief(p,'worried',3);else if(['work','game','mine','meet'].includes(k))brief(p,'party',2.4);else trick(p)}
+function hello(){if(!idle())return;const p=pick(free().length?free():mob);if(!p)return;mob.forEach(wake);say(p,fresh(TALK[p.id].hello),5);awake().forEach(q=>brief(q,'party',2.4))}
+/* two of them walk up to each other and talk */
+function startChat(){const L=CHATS.filter(c=>[c[0],c[1]].every(id=>{const p=get(id);return p&&awake().includes(p)})&&!said.includes(c[2]));nextChat=now+80+Math.random()*110;if(!L.length)return;const c=pick(L),a=get(c[0]),b=get(c[1]),s=Math.sign(a.x-b.x)||1,m=lim((a.x+b.x)/2,-edge()+9,edge()-9);said.push(c[2]);chat={a,b,lines:c.slice(2),i:-1,t:now+7,s};a.to=m+s*8.5;b.to=m-s*8.5}
+function chatStep(){const c=chat;if(!c)return;if(!idle()||![c.a,c.b].every(p=>mob.includes(p)&&!p.pw&&p!==held&&!p.y)){chat=null;return}
+ if(c.i<0&&Math.max(Math.abs(c.a.x-c.a.to),Math.abs(c.b.x-c.b.to))>1&&now<c.t)return;if(c.i>=0&&now<c.t)return;
+ if(++c.i>=c.lines.length){chat=null;brief(c.a,'party',1.8);brief(c.b,'party',1.8);return}
+ const p=c.i%2?c.b:c.a,x=c.lines[c.i];c.t=now+1.6+x.length*.055;say(p,x,c.t-now+.3);if(p.mv==null)trick(p)}
+function invite(){nextInvite=now+700+Math.random()*600;const p=pick(awake());if(!p||picnicG||balls.length||foods.length)return;const [q,yes,play]=INVITES[p.id];asking='play';brief(p,'party',3);say(p,q,16,yes,()=>{hush();PLAYS[play]()})}
+/* the mouse near the ground is a toy. They stop beside it, so they never get in the way of a click */
+function huntStep(p,t){if(!hunt||hunt.p!==p)return false;const d=mouse?mouse.x-p.x:0;if(t>hunt.end||!mouse||!idle()){hunt=null;p.to=p.x;return false}
+ p.run=30;p.to=lim(mouse.x-Math.sign(d||1)*12,-edge(),edge());if(Math.abs(p.to-p.x)<1.5&&t>hunt.hop){hunt.hop=t+1.1;p.vy=27;if(++hunt.n===2)say(p,fresh(TALK[p.id].chase),2.6);if(hunt.n>3){hunt=null;brief(p,'party',2)}}return true}
+/* rubbing the mouse over a pet is stroking it */
+let rub={p:null,n:0,dir:0,x:0,t:0};
+function stroke(q){const p=mob.find(p=>Math.abs(p.x-q.x)<8&&q.y>p.y+p.fly-1&&q.y<p.y+p.fly+20);if(!p||p!==rub.p||now-rub.t>1.4){rub={p,n:0,dir:0,x:q.x,t:now,next:rub.next};return}
+ const d=q.x-rub.x;if(Math.abs(d)<2)return;const s=Math.sign(d);if(s!==rub.dir){rub.n++;rub.dir=s;rub.t=now}rub.x=q.x;
+ if(rub.n>=4&&now>(rub.next||0)&&calm()&&!p.pw){rub.n=0;rub.next=now+3.5;if(p.napping)return hearts(p);brief(p,'love',3);hearts(p);if(!asking&&!rest)say(p,fresh(TALK[p.id].pet),2.6)}}
+/* one click is a pat, two is a trick, and too many is too many */
+function tap(p){p.taps=now-(p.tapT||-9)<1.6?p.taps+1:1;p.tapT=now;if(p.taps===1)return false;if(p.taps<6){clearTimeout(p.tm);feel(p);trick(p);return true}
+ p.taps=0;if(!asking&&!rest)say(p,fresh(TALK[p.id].poke),3);brief(p,'party',1.5);p.mv=null;p.to=lim(p.x+(p.x>0?-1:1)*45,-edge(),edge());p.flee=now+2.5;return true}
+function company(t){chatStep();if(still||!S.settings.tricks||S.focus_left||!idle())return;const low=mouse&&t-mouseT<1.5&&mouse.my<26;if(!low)lowT=t;
+ if(!hunt&&!chat&&t>nextHunt&&t-lowT>1.2){const L=awake().filter(p=>Math.abs(p.x-mouse.x)>13).sort((a,b)=>Math.abs(a.x-mouse.x)-Math.abs(b.x-mouse.x));if(L[0]){hunt={p:L[0],end:t+9,hop:0,n:0};nextHunt=t+40+Math.random()*40}}
+ if(!bub.hidden||hunt||chat)return;if(t>nextInvite)invite();else if(t>nextChat)startChat()}
 
 /* ---------- news from Rust ---------- */
 function state(s){const old=S;S=s;const first=!old;
@@ -71,13 +108,13 @@ function state(s){const old=S;S=s;const first=!old;
  if(first||old.reason!==s.reason){if(asking&&asking!=='rest'&&asking!==s.reason)hush();if(rest&&['angry','worried','sad','away'].includes(s.reason)){rest=0;hush()}nextAsk=now+(first?3:s.reason==='sad'?0:.6);
   if(['sad','worried','angry'].includes(s.reason)){mob.forEach(p=>{clearTimeout(p.tm);p.napping=false;p.y||(p.mv=null)});endPicnic()}
   else if(villain&&!chase){chase=true;mob.forEach(p=>p.napping=false)}
-  feelAll()}
+  feelAll();if(first||old.reason==='away')setTimeout(hello,first?3500:700)}
  /* Scrollu is here for as long as the scrolling lasts, if the settings allow it */
  const bad=['worried','angry'].includes(s.reason);if(bad&&s.settings.scrollu_on){visit=0;if(seen&&(!villain||chase))arrive()}else if(bad&&villain&&!chase)chase=true;
  blocks.forEach((b,i)=>b.to=villain&&!chase&&i>=blocks.length-Math.min(s.eaten,Math.floor(blocks.length*.35))?-14:0)}
 function cheer(c){const old=S?S.sparks:c.before;state(c.state);const k=c.kind,L=mob.filter(p=>p!==held);if(!L.length)return;const p=who&&L.includes(who)?who:pick(L);
  if(k==='again')return say(p,'Nice try. One glass at a time.',4);if(k==='rest')return say(p,'You’re well rested already.',4);if(k==='undone')return say(p,'Okay. That one didn’t count.',4);if(k==='nothing')return;
- if(k==='focus-on')return say(p,`${c.state.settings.focus_min} minutes. We’ll be quiet.`,4);if(k==='focus-off')return say(p,'Focus stopped. That’s fine.',4);
+ if(k==='focus-on')return say(p,`${c.state.settings.focus_min} minutes. We’ll only whisper.`,4);if(k==='focus-off')return say(p,'Focus stopped. That’s fine.',4);
  mob.forEach(wake);const won=PRIZES.filter(q=>q.at>c.before&&q.at<=c.state.sparks),sleepy=MOOD[S.reason]==='asleep';
  if(!sleepy){const got=POWER_AT.filter(a=>c.state.sparks>=a).length;
   if(got&&!p.y){p.mv=null;p.home=MOOD[S.reason];const top=won.find(q=>q.kind==='power');power(p,top?top.i:Math.floor(Math.random()*got),now)}else brief(p,'party',2.6);
@@ -110,14 +147,14 @@ function toyStep(t,dt){const e=WW/2-3;
  foods.forEach(o=>{if(o.y>0||o.vy){o.vy-=95*dt;o.y+=o.vy*dt;if(o.y<=0){o.y=0;o.vy=o.vy<-12?-o.vy*.3:0}}o.tip+=((o.y?0:1.42)-o.tip)*Math.min(1,dt*5);o.g.position.set(o.x,o.y+.7,7);o.g.rotation.z=o.tip});
  if(picnicG&&t>picnicEnd)endPicnic()}
 const near=(L,p)=>L.slice().sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
-function habits(p,t){p.run=0;if(p.napping){p.to=p.x;if(t>p.wakeAt||!calm())wake(p);return}if(!calm()||chase||p.pw||p===held||p.y)return;
+function habits(p,t){p.run=t<(p.flee||0)?30:0;if(p.napping){p.to=p.x;if(t>p.wakeAt||!calm())wake(p);return}if(!calm()||chase||p.pw||p===held||p.y)return;if(huntStep(p,t)||chat&&(p===chat.a||p===chat.b)){p.wait=Math.max(p.wait,3);return}
  if(p.id==='toffee'&&balls.length&&p.mv==null){const o=near(balls,p),d=o.x-p.x;p.run=26;p.to=lim(o.x-Math.sign(d||1)*4.5,-edge(),edge());
   if(Math.abs(d)<7.5&&o.y<9&&o!==held&&t>(p.next||0)){p.next=t+.75;p.hits=(p.hits||0)+1;p.batT=t;const w=Math.abs(o.x)>WW/2-12?-Math.sign(o.x):Math.sign(d||1);o.vx=w*(22+Math.random()*24);o.vy=22+Math.random()*20;if(p.hits>7){PLAYS.nap();p.wakeAt=t+40;balls.forEach(b=>b.end=0)}}return}
  if(p.id==='panda'){if(p.eat){p.to=p.x;return}if((p.eaten||0)>=3){p.eaten=0;p.napping=true;p.wakeAt=t+40;p.nap=Math.floor(Math.random()*2);feel(p);return say(p,'Three snacks. Nap time.',4)}
   const o=foods.length&&near(foods,p);if(o){p.run=9;p.to=lim(o.x,-edge(),edge());if(Math.abs(o.x-p.x)<6&&!o.y&&!o.vy){world.remove(o.g);foods.splice(foods.indexOf(o),1);p.eat={k:o.k,t,d:4.2}}return}}
  if(p.id==='malai'&&picnicG){p.to=picnicG.x+4.2;return}
  /* now and then, something only they do */
- if(S.settings.tricks&&!still&&!S.focus_left&&p.mv==null&&t>(p.fun||(p.fun=t+20+Math.random()*50))){p.fun=t+45+Math.random()*80;const L={toffee:[GEST.toffee],rani:[GEST.rani],panda:Object.values(PLAY),foxi:Object.values(FOXY),malai:Object.values(HOPPY)}[p.id];move(p,pick(L))}}
+ if(S.settings.tricks&&!still&&!S.focus_left&&p.mv==null&&t>(p.fun||(p.fun=t+8+Math.random()*25))){p.fun=t+22+Math.random()*35;trick(p)}}
 
 /* ---------- one step of the world ---------- */
 function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||villain||balls.length||foods.length||picnicG);
@@ -128,14 +165,14 @@ function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||vill
    else if(!still&&ok&&!p.run&&!p.napping&&!p.eat&&t>lookT+2&&!(p.id==='malai'&&picnicG)&&(p.wait-=dt)<0){
     /* a short stroll, but not into somebody else's seat */
     for(let k=0;k<6;k++){p.to=lim(p.x+(Math.random()-.5)*70,-e,e);if(!mob.some(q=>q!==p&&Math.abs(q.to-p.to)<15))break}
-    p.flyTo=p.id==='rani'?3+Math.random()*12:0;p.wait=S.focus_left?25+Math.random()*30:6+Math.random()*14}
+    p.flyTo=p.id==='rani'?3+Math.random()*12:0;p.wait=S.focus_left?25+Math.random()*30:4+Math.random()*9}
    if(!still&&!p.y&&!p.vy&&p.mv==null&&!p.pw&&MOOD[S.reason]!=='asleep'&&!p.napping){const d=p.to-p.x,sp=p.run||(villain?chase?34:22:p.id==='panda'?4.5:p.id==='rani'?11:7);if(Math.abs(d)>.5){p.x+=Math.sign(d)*Math.min(Math.abs(d),sp*dt);walk=true;busy=true;want=Math.sign(d)*(p.id==='rani'?.9:1.2)}}}
-  if(p.napping||MOOD[S.reason]==='asleep')want=-.12;else if(t<lookT)want=2.6;else if(!walk&&villain)want=lim((villain.x-p.x)/30,-.9,.9);else if(!walk&&mouse)want=lim((mouse.x-p.x)/40,-.9,.9);
+  if(p.napping||MOOD[S.reason]==='asleep')want=-.12;else if(t<lookT)want=2.6;else if(!walk&&villain)want=lim((villain.x-p.x)/30,-.9,.9);else if(!walk&&chat&&(p===chat.a||p===chat.b))want=(p===chat.a?-1:1)*chat.s*.95;else if(!walk&&mouse)want=lim((mouse.x-p.x)/40,-.9,.9);
   if(p.mv!=null||p.pw||p.eat)busy=true;
   p.yaw+=(want-p.yaw)*Math.min(1,dt*7);const land=p===held||p.napping||MOOD[S.reason]==='asleep';p.fly+=((land?0:p.flyTo)-p.fly)*Math.min(1,dt*1.5);if(p.fly<.02)p.fly=0;
   p.g.position.set(p.x,p.y+p.fly+(p.id==='malai'&&picnicG&&Math.abs(p.x-picnicG.x-4.2)<4?1.2:0),(i%3)*1.6);p.g.rotation.y=p.yaw;p.g.rotation.z=p===held||p.y>0?lim(-p.vx/90,-.6,.6):0;pose(p,t,walk);
   if(p.batT&&t-p.batT<.35&&p.p.paws){const h=Math.sin((t-p.batT)/.35*3.14);p.p.paws[1].rotation.set(-h*1.7,0,h*.4);p.p.legs[1].rotation.x=-h*1.5}});
- villainStep(t,dt);blocks.forEach(b=>{b.y+=(b.to-b.y)*Math.min(1,dt*5);b.g.position.y=b.y});
+ company(t);villainStep(t,dt);blocks.forEach(b=>{b.y+=(b.to-b.y)*Math.min(1,dt*5);b.g.position.y=b.y});
  chatter();placeBubble();R.render(world,cam);return busy}
 
 /* ---------- the mouse ---------- */
@@ -144,13 +181,13 @@ let sent='';function tellHits(){const r=rects(),k=JSON.stringify(r)+!!held+Math.
 let down=null;
 addEventListener('pointerdown',e=>{if(e.button||e.ctrlKey&&MAC||e.target.closest('#bubble'))return;const q=at(e),o=balls.find(o=>Math.hypot(o.x-q.x,o.y+1.5-q.y)<4),p=o||mob.filter(p=>Math.abs(p.x-q.x)<8&&q.y>p.y+p.fly-2&&q.y<p.y+p.fly+21).sort((a,b)=>Math.abs(a.x-q.x)-Math.abs(b.x-q.x))[0];if(!p)return;
  down={p,x:e.clientX,y:e.clientY,dy:q.y-p.y-(p.fly||0),ball:!!o,t:performance.now()};held=p;p.vx=p.vy=0;if(!o){p.y+=p.fly;p.fly=0;p.eat=null;p.mv=null}document.body.classList.add('held');hurry();cv.setPointerCapture(e.pointerId);tellHits()});
-addEventListener('pointermove',e=>{const q=at(e);mouse=q;if(!held)return;if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<5)return;
+addEventListener('pointermove',e=>{const q=at(e);mouse={x:q.x,y:q.y,my:q.y};mouseT=now;if(!held)return stroke(q);if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<5)return;
  if(!down.moved){down.moved=true;if(!down.ball){held.napping=false;if(!held.pw)held.set('party')}}
  const t=performance.now(),dt=Math.max(8,t-down.t)/1000,ny=Math.max(0,q.y-down.dy);held.vx=.6*held.vx+.4*(q.x-held.x)/dt;held.vy=.6*held.vy+.4*(ny-held.y)/dt;held.x=q.x;held.y=ny;down.t=t});
 function drop(){if(!held)return;const p=held,d=down;held=down=null;document.body.classList.remove('held');
  if(d.moved){const old=performance.now()-d.t>120;p.vx=old?0:lim(p.vx,-110,110);p.vy=old?0:lim(p.vy,-110,130);p.to=p.x;if(!d.ball)setTimeout(()=>feel(p),900)}
  else if(!d.ball){p.vx=p.vy=0;if(p.y<9&&p.id!=='rani')p.y=0;else if(p.id==='rani'){p.fly=p.y;p.y=0}
-  if(p.napping)wake(p);else if(calm()){brief(p,'love',2.6);hearts(p);if(!asking)talk(p,'love',2.6)}else if(S.reason==='angry')talk(p,'angry',4)}
+  if(p.napping)wake(p);else if(calm()&&tap(p));else if(calm()){brief(p,'love',2.6);hearts(p);if(!asking)talk(p,'love',2.6)}else if(S.reason==='angry')talk(p,'angry',4)}
  tellHits()}
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 addEventListener('contextmenu',e=>{e.preventDefault();drop();call('open_menu')});
@@ -162,9 +199,9 @@ let last=0,gap=0,timer=0,frame=0;const next=()=>{clearTimeout(timer);cancelAnima
 const hurry=()=>{if(gap){gap=0;next()}};
 function loop(ms){next();if(!seen||!S)return;const dt=Math.min(.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?0:MOOD[S.reason]==='asleep'?50:33;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
 on('state',s=>{const r=S&&S.reason;state(s);if(r!==s.reason)hurry()});on('cheer',c=>{cheer(c);hurry()});on('play',w=>{hurry();const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
-on('mouse',([x,y])=>{if(!held)mouse={x:(x-innerWidth/2)/unit,y:0}});on('seen',v=>{seen=v;if(v)sent=''});
+on('mouse',([x,y])=>{if(!held){mouse={x:(x-innerWidth/2)/unit,y:0,my:(innerHeight-y)/unit-floor};mouseT=now}});on('remark',r=>{remark(r);hurry()});on('seen',v=>{seen=v;if(v)sent=''});
 addEventListener('resize',()=>{if(S)resettle()});
 call('get_state').then(s=>{if(s){state(s);requestAnimationFrame(loop)}});
 /* for the tests in tools/ */
-window.MINECRAFT_PETS={get S(){return S},get mob(){return mob},get villain(){return villain},get balls(){return balls},get foods(){return foods},get picnic(){return picnicG},rects,bub}
+window.MINECRAFT_PETS={get S(){return S},get mob(){return mob},get villain(){return villain},get balls(){return balls},get foods(){return foods},get picnic(){return picnicG},get chat(){return chat},get hunt(){return hunt},soon(k){if(k==='chat')nextChat=0;if(k==='hunt')nextHunt=0;if(k==='invite')nextInvite=0},rects,bub}
 }

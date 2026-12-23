@@ -62,9 +62,9 @@ pub fn front(read_tabs: bool) -> Option<Front> {
     }
     let name = app.localizedName().map(|s| s.to_string()).unwrap_or_default();
     let id = app.bundleIdentifier().map(|s| s.to_string()).unwrap_or_default();
-    let url = match (read_tabs, tab_code(&id)) {
-        (true, Some(codes)) => address(&id, &name, codes),
-        _ => None,
+    let (url, tab) = match (read_tabs, tab_code(&id)) {
+        (true, Some(codes)) => address(&id, &name, codes).unzip(),
+        _ => (None, None),
     };
     let titles = may_see(false);
     if read_tabs && TITLES_ONLY.contains(&id.as_str()) {
@@ -76,7 +76,7 @@ pub fn front(read_tabs: bool) -> Option<Front> {
         }
     }
     // the title is the second best way to know, if the person has allowed that
-    let title = if url.is_none() && read_tabs && titles { title(pid) } else { String::new() };
+    let title = tab.unwrap_or_else(|| if read_tabs && titles { title(pid) } else { String::new() });
     // looking through every window costs more than the rest together, so only every third second
     static FULL: Mutex<(i32, u8, bool)> = Mutex::new((0, 0, false));
     let mut f = FULL.lock().unwrap_or_else(|e| e.into_inner());
@@ -257,11 +257,12 @@ fn part(want: Code, from: &Desc, form: Code, pick_kind: Code, pick: u32) -> Opti
         ok.then_some(out)
     }
 }
-/// The address of the front window's open tab, or the reason we could not get it.
+/// One fact about the front window's open tab (its address, its title), or the reason we could not
+/// get it. With 0 for the tab it is a fact about the window itself.
 fn read(id: &str, (tab, url): (Code, Code)) -> Result<Option<String>, i32> {
     let ask = || {
         let window = part(code(b"cwin"), &Desc::none(), code(b"indx"), code(b"long"), 1)?;
-        let tab = part(code(b"prop"), &window, code(b"prop"), code(b"type"), tab)?;
+        let tab = if tab == 0 { window } else { part(code(b"prop"), &window, code(b"prop"), code(b"type"), tab)? };
         part(code(b"prop"), &tab, code(b"prop"), code(b"type"), url)
     };
     let (Some(what), Some(to)) = (ask(), target(id)) else { return Ok(None) };
@@ -294,18 +295,34 @@ static ASKING: AtomicBool = AtomicBool::new(false);
 /// a browser that is busy or stuck is left alone for a while
 static REST: Mutex<Option<Instant>> = Mutex::new(None);
 
-fn address(id: &str, name: &str, codes: (Code, Code)) -> Option<String> {
+/// The title of the open tab. A private window of a Chrome-type browser gives only the word
+/// "incognito", and apps.rs says nothing about those. (Safari does not tell which are private.)
+fn tab_title(id: &str, tab: Code) -> String {
+    if tab == code(b"acTa") && matches!(read(id, (0, code(b"mode"))), Ok(Some(m)) if m != "normal") {
+        return "incognito".into();
+    }
+    read(id, (tab, code(b"pnam"))).ok().flatten().unwrap_or_default()
+}
+struct Tab { id: String, url: String, title: String, age: u8 }
+
+/// Address and title of the open tab.
+fn address(id: &str, name: &str, codes: (Code, Code)) -> Option<(String, String)> {
     let mut rest = REST.lock().unwrap_or_else(|e| e.into_inner());
     // while the browser is too busy to answer, the page is most likely still the same one
-    static LAST: Mutex<Option<(String, String)>> = Mutex::new(None);
+    static LAST: Mutex<Option<Tab>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-    let same = |l: &Option<(String, String)>| l.as_ref().filter(|(b, _)| b == id).map(|(_, u)| u.clone());
+    let same = |l: &Option<Tab>| l.as_ref().filter(|t| t.id == id).map(|t| (t.url.clone(), t.title.clone()));
     if rest.is_some_and(|t| t > Instant::now()) || ASKING.load(Ordering::Relaxed) {
         return same(&last);
     }
     let got = read(id, codes);
     match &got {
-        Ok(url) => *last = url.clone().map(|u| (id.to_string(), u)),
+        Ok(Some(url)) => match last.as_mut().filter(|t| t.id == id && t.url == *url && t.age < 4) {
+            // the title of a page that stays the same is only asked for every other second
+            Some(t) => t.age += 1,
+            None => *last = Some(Tab { id: id.into(), url: url.clone(), title: tab_title(id, codes.0), age: 0 }),
+        },
+        Ok(None) => *last = None,
         Err(NOT_ALLOWED | NOT_ASKED_YET) => *last = None,
         Err(_) => {}
     }
@@ -322,7 +339,7 @@ fn address(id: &str, name: &str, codes: (Code, Code)) -> Option<String> {
     if got.is_err() {
         *rest = Some(Instant::now() + Duration::from_secs(5));
     }
-    got.unwrap_or_else(|_| same(&last))
+    same(&last)
 }
 /// The last browser we could not look into. It stays until we can, so our own window can show it.
 pub fn blind() -> Option<Blind> {
