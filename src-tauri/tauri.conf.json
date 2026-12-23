@@ -1,14 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mitti",
-  "version": "0.1.0",
-  "identifier": "app.mitti.pets",
+  "productName": "minecraft_pets",
+  "version": "0.1.1",
+  "identifier": "app.minecraft-pets",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
     "windows": [
       {
-        "label": "strip", "title": "Mitti", "url": "index.html",
+        "label": "strip", "title": "minecraft_pets", "url": "index.html",
         "width": 800, "height": 400,
         "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true,
         "resizable": false, "shadow": false, "visible": false, "focus": false, "focusable": false

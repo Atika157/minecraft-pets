@@ -1,5 +1,5 @@
 'use strict';
-/* Every Mitti character, prop and power, made of little boxes. Reviewed in Mitti-Models.html. */
+/* Every minecraft_pets character, prop and power, made of little boxes. Reviewed on their own models page. */
 /* ---------- box helpers ---------- */
 const geo=new THREE.BoxGeometry(1,1,1),mats={};
 const mat=(c,glow)=>mats[c+!!glow]||(mats[c+!!glow]=glow?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c}));

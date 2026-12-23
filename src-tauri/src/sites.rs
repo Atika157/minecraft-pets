@@ -120,7 +120,7 @@ mod tests {
         let s = crate::brain::default_sites();
         assert!(find("ApplicationFrameHost.exe", "Instagram", &s).is_some());
         assert!(find("TikTok.exe", "TikTok", &s).is_some());
-        assert_eq!(find("Code.exe", "instagram - mitti - Visual Studio Code", &s), None);
+        assert_eq!(find("Code.exe", "instagram - minecraft_pets - Visual Studio Code", &s), None);
         assert_eq!(find("explorer.exe", "Instagram", &s), None);
     }
     #[test]

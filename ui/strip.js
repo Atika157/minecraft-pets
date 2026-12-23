@@ -148,5 +148,5 @@ on('mouse',([x,y])=>{if(!held)mouse={x:(x-innerWidth/2)/unit,y:0}});on('seen',v=
 addEventListener('resize',()=>{if(S)resettle()});
 call('get_state').then(s=>{if(s){state(s);requestAnimationFrame(loop)}});
 /* for the tests in tools/ */
-window.MITTI={get S(){return S},get mob(){return mob},get villain(){return villain},get balls(){return balls},get foods(){return foods},get picnic(){return picnicG},rects,bub}
+window.MINECRAFT_PETS={get S(){return S},get mob(){return mob},get villain(){return villain},get balls(){return balls},get foods(){return foods},get picnic(){return picnicG},rects,bub}
 }

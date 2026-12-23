@@ -1,4 +1,4 @@
-// Mitti: blocky little friends who live on your taskbar and look after you.
+// minecraft_pets: blocky little friends who live on your taskbar and look after you.
 //
 //   brain.rs   every rule: moods, timers, sparks, saving
 //   sites.rs   is this window title a scroll site?
@@ -7,7 +7,7 @@
 //
 // "strip" is see-through and covers the screen above the taskbar. Clicks fall straight
 // through it except while the mouse is on a pet. "room" is the one normal window.
-// Everything is saved in mitti.json on this computer. Nothing is ever sent anywhere.
+// Everything is saved in minecraft_pets.json on this computer. Nothing is ever sent anywhere.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -149,7 +149,7 @@ fn show_room(app: &AppHandle, tab: Option<String>) {
     }
     let url = format!("room.html#{}", tab.unwrap_or_else(|| "today".into()));
     let _ = WebviewWindowBuilder::new(app, "room", WebviewUrl::App(url.into()))
-        .title("Mitti")
+        .title("minecraft_pets")
         .inner_size(900.0, 680.0)
         .min_inner_size(720.0, 540.0)
         .center()
@@ -189,13 +189,13 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &play,
         &hush,
         &line()?,
-        &item("room", "Open Mitti", true)?,
+        &item("room", "Open minecraft_pets", true)?,
         &item("away", if away { "Bring the pets back" } else { "Hide the pets" }, true)?,
         &item("quit", "Quit", true)?,
     ])
 }
 fn fresh_menu(app: &AppHandle) {
-    if let (Some(t), Ok(m)) = (app.tray_by_id("mitti"), menu(app)) {
+    if let (Some(t), Ok(m)) = (app.tray_by_id("minecraft_pets"), menu(app)) {
         let _ = t.set_menu(Some(m));
     }
 }
@@ -322,9 +322,19 @@ fn heartbeat(app: AppHandle) {
     }
 }
 
+/// Version 0.1.0 was called Mitti and saved in its own folder. Its sparks and garden come along.
+fn bring_old_save(new: &std::path::Path) {
+    let Some(dir) = new.parent() else { return };
+    let old = dir.with_file_name("app.mitti.pets").join("mitti.json");
+    if !new.exists() && old.exists() {
+        let _ = std::fs::create_dir_all(dir);
+        let _ = std::fs::copy(old, new);
+    }
+}
+
 fn main() {
     tauri::Builder::default()
-        // opening Mitti twice just opens the room of the one already running
+        // opening minecraft_pets twice just opens the room of the one already running
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_room(app, None)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(
@@ -340,15 +350,16 @@ fn main() {
         .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
         .setup(|app| {
             let h = app.handle().clone();
-            let path = app.path().app_data_dir()?.join("mitti.json");
+            let path = app.path().app_data_dir()?.join("minecraft_pets.json");
+            bring_old_save(&path);
             let first = !path.exists();
             let mut b = Brain::load(path, &Clock::real());
             b.save();
             app.manage(Shared { brain: Mutex::new(b), hits: Mutex::default(), held: AtomicBool::new(false), put_away: AtomicBool::new(false) });
             debug_assert_eq!(PETS.len(), 5);
-            // if another app already owns the keys, Mitti simply goes without them
+            // if another app already owns the keys, minecraft_pets simply goes without them
             let _ = app.global_shortcut().register(WATER_KEYS);
-            let mut tray = TrayIconBuilder::with_id("mitti").tooltip("Mitti").menu(&menu(&h)?).show_menu_on_left_click(true);
+            let mut tray = TrayIconBuilder::with_id("minecraft_pets").tooltip("minecraft_pets").menu(&menu(&h)?).show_menu_on_left_click(true);
             if let Some(i) = app.default_window_icon() {
                 tray = tray.icon(i.clone());
             }
@@ -367,7 +378,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("Mitti could not start")
+        .expect("minecraft_pets could not start")
         .run(|_, e| {
             // closing the room must not close the pets
             if let tauri::RunEvent::ExitRequested { api, code: None, .. } = e {

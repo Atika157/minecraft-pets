@@ -1,1 +1,1 @@
-{ "identifier": "default", "description": "What Mitti's own windows may do", "windows": ["strip", "room"], "permissions": ["core:default"] }
+{ "identifier": "default", "description": "What minecraft_pets's own windows may do", "windows": ["strip", "room"], "permissions": ["core:default"] }

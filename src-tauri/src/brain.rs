@@ -1,4 +1,4 @@
-// Mitti's brain: every rule, and nothing about drawing or windows.
+// minecraft_pets's brain: every rule, and nothing about drawing or windows.
 //
 // The highest true row wins:
 //   full     a full-screen film, game or slides   -> the pets hide, and no break is earned
@@ -613,9 +613,9 @@ mod tests {
     }
     #[test]
     fn a_damaged_file_is_kept_and_a_good_one_comes_back() {
-        let dir = std::env::temp_dir().join(format!("mitti-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("minecraft_pets-test-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
-        let path = dir.join("mitti.json");
+        let path = dir.join("minecraft_pets.json");
         let c = Life::at(12, 0).c;
         let mut b = Brain::load(path.clone(), &c);
         b.saved.sparks = 77;

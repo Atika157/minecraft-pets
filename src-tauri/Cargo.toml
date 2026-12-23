@@ -1,7 +1,7 @@
 [package]
-name = "mitti"
-version = "0.1.0"
-description = "Mitti: blocky little friends who live on your taskbar and look after you"
+name = "minecraft_pets"
+version = "0.1.1"
+description = "minecraft_pets: blocky little friends who live on your taskbar and look after you"
 edition = "2021"
 
 [build-dependencies]

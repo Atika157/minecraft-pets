@@ -1,6 +1,8 @@
-# Mitti
+# minecraft_pets
 
 Five blocky pets who live on your taskbar and look after you: Toffee the cat, Rani the bee, Ladoo the panda, Foxi the fox and Malai the rabbit.
+
+**[Download for Windows](https://github.com/Atika157/minecraft-pets/releases/latest)** (64-bit). Open the page, download the `setup.exe` file and run it. The installer is not signed, so Windows may show a warning: choose **More info**, then **Run anyway**.
 
 - They remind you to drink water, rest your eyes, stretch and go to bed. One click answers them.
 - When you scroll too long, Scrollu turns up. After 7 minutes the pets get angry. Close the site and they chase Scrollu away.
@@ -9,7 +11,7 @@ Five blocky pets who live on your taskbar and look after you: Toffee the cat, Ra
 - Make them bigger or smaller, and pick a light or dark theme, in Settings.
 - Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` logs a glass from anywhere.
 
-Everything is saved in one file on your computer. Mitti never goes online.
+Everything is saved in one file on your computer. minecraft_pets never goes online.
 
 ## Work on it
 
@@ -28,4 +30,4 @@ Rani began as the bee from [Pip](https://github.com/AbdullahZafs/pip-pet) by Abd
 
 ## Licence
 
-Mitti is open source under the [MIT licence](LICENSE). The bee, three.js and the fonts keep their own licences, listed above.
+minecraft_pets is open source under the [MIT licence](LICENSE). The bee, three.js and the fonts keep their own licences, listed above.
