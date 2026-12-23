@@ -1,0 +1,357 @@
+// Mitti: blocky little friends who live on your taskbar and look after you.
+//
+//   brain.rs   every rule: moods, timers, sparks, saving
+//   sites.rs   is this window title a scroll site?
+//   watch.rs   what Windows can tell us: idle time, front window, mouse
+//   main.rs    two windows, the menu, and the one-second heartbeat
+//
+// "strip" is see-through and covers the screen above the taskbar. Clicks fall straight
+// through it except while the mouse is on a pet. "room" is the one normal window.
+// Everything is saved in mitti.json on this computer. Nothing is ever sent anywhere.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod brain;
+mod sites;
+mod watch;
+
+use brain::{Brain, Clock, Seen, Settings, Snapshot, PETS};
+use std::{
+    sync::{atomic::{AtomicBool, Ordering}, Mutex, MutexGuard},
+    thread,
+    time::Duration,
+};
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    tray::TrayIconBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, Wry,
+};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+const WATER_KEYS: &str = "Ctrl+Alt+D";
+
+struct Shared {
+    brain: Mutex<Brain>,
+    /// where the pets are, in window pixels: left, top, width, height
+    hits: Mutex<Vec<[f64; 4]>>,
+    held: AtomicBool,
+    put_away: AtomicBool,
+}
+fn shared(app: &AppHandle) -> &Shared {
+    app.state::<Shared>().inner()
+}
+fn brain(app: &AppHandle) -> MutexGuard<'_, Brain> {
+    shared(app).brain.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[derive(serde::Serialize, Clone)]
+struct Cheer {
+    kind: &'static str,
+    before: u32,
+    state: Snapshot,
+}
+
+fn tell(app: &AppHandle) {
+    let s = brain(app).snapshot(&Clock::real());
+    let _ = app.emit("state", s);
+}
+/// Does something with the brain, then celebrates whatever it returns.
+fn act(app: &AppHandle, f: impl FnOnce(&mut Brain, &Clock) -> &'static str) {
+    let c = Clock::real();
+    let cheer = {
+        let mut b = brain(app);
+        let before = b.saved.sparks;
+        let kind = f(&mut b, &c);
+        b.save();
+        Cheer { kind, before, state: b.snapshot(&c) }
+    };
+    let _ = app.emit("cheer", cheer);
+    tell(app);
+}
+
+// ---------- what the two windows can ask for ----------
+
+#[tauri::command]
+fn get_state(app: AppHandle) -> Snapshot {
+    brain(&app).snapshot(&Clock::real())
+}
+#[tauri::command]
+fn deed(app: AppHandle, kind: String) {
+    match kind.as_str() {
+        "water" => act(&app, |b, c| b.drink(c)),
+        "eye" => act(&app, |b, c| b.eye_break(c)),
+        "stretch" => act(&app, |b, c| b.stretch(c)),
+        "focus" => act(&app, |b, c| if b.focus(c) { "focus-on" } else { "focus-off" }),
+        _ => {}
+    }
+}
+#[tauri::command]
+fn settings(app: AppHandle, new: Settings) {
+    let start = {
+        let mut b = brain(&app);
+        let old = b.saved.settings.autostart;
+        b.change(&Clock::real(), new);
+        b.save();
+        let now = b.saved.settings.autostart;
+        (old != now).then_some(now)
+    };
+    if let Some(on) = start {
+        let m = app.autolaunch();
+        let _ = if on { m.enable() } else { m.disable() };
+    }
+    tell(&app);
+}
+/// "play" and "look" are only acted out on the strip.
+#[tauri::command]
+fn play(app: AppHandle, what: String) {
+    let _ = app.emit_to("strip", "play", what);
+}
+#[tauri::command]
+fn hits(app: AppHandle, r: Vec<[f64; 4]>, held: bool) {
+    *shared(&app).hits.lock().unwrap_or_else(|e| e.into_inner()) = r;
+    shared(&app).held.store(held, Ordering::Relaxed);
+}
+#[tauri::command]
+fn open_menu(app: AppHandle) {
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let (Some(w), Ok(m)) = (a.get_webview_window("strip"), menu(&a)) {
+            let _ = w.popup_menu(&m);
+        }
+    });
+}
+#[tauri::command]
+async fn open_room(app: AppHandle, tab: Option<String>) {
+    show_room(&app, tab);
+}
+fn show_room(app: &AppHandle, tab: Option<String>) {
+    if let Some(w) = app.get_webview_window("room") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        if let Some(t) = tab {
+            let _ = app.emit_to("room", "tab", t);
+        }
+        return;
+    }
+    let url = format!("room.html#{}", tab.unwrap_or_else(|| "today".into()));
+    let _ = WebviewWindowBuilder::new(app, "room", WebviewUrl::App(url.into()))
+        .title("Mitti")
+        .inner_size(900.0, 680.0)
+        .min_inner_size(720.0, 540.0)
+        .center()
+        .build();
+}
+
+// ---------- the menu, on the tray icon and on a right-click ----------
+
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let s = brain(app).snapshot(&Clock::real());
+    let item = |id: &str, text: &str, on: bool| MenuItem::with_id(app, id, text, on, None::<&str>);
+    let out = |p: &str| s.settings.pets.iter().any(|x| x == p);
+    let line = || PredefinedMenuItem::separator(app);
+    let focus = if s.focus_left > 0 { format!("Stop focus ({} min left)", (s.focus_left + 59) / 60) } else { format!("Start a {} minute focus", s.settings.focus_min) };
+    let play = Submenu::with_items(app, "Play", true, &[
+        &item("play:ball", "Throw Toffee a ball", out("toffee"))?,
+        &item("play:nap", "Toffee's nap time", out("toffee"))?,
+        &item("play:feed", "Feed Ladoo", out("panda"))?,
+        &item("play:fox", "Call Foxi", out("foxi"))?,
+        &item("play:basket", "Picnic with Malai", out("malai"))?,
+        &item("play:fly", "Send Rani flying", out("rani"))?,
+    ])?;
+    let hush = Submenu::with_items(app, if s.quiet { "Quiet (on)" } else { "Quiet for" }, true, &[
+        &item("hush:30", "30 minutes", true)?,
+        &item("hush:60", "1 hour", true)?,
+        &item("hush:1440", "Until tomorrow", true)?,
+        &item("hush:0", "Turn reminders back on", s.quiet)?,
+    ])?;
+    let away = shared(app).put_away.load(Ordering::Relaxed);
+    Menu::with_items(app, &[
+        &MenuItem::with_id(app, "water", "I drank water", true, Some(WATER_KEYS))?,
+        &item("look", "Rest my eyes (20 seconds)", !away)?,
+        &item("stretch", "I stretched", true)?,
+        &item("focus", &focus, true)?,
+        &line()?,
+        &play,
+        &hush,
+        &line()?,
+        &item("room", "Open Mitti", true)?,
+        &item("away", if away { "Bring the pets back" } else { "Hide the pets" }, true)?,
+        &item("quit", "Quit", true)?,
+    ])
+}
+fn fresh_menu(app: &AppHandle) {
+    if let (Some(t), Ok(m)) = (app.tray_by_id("mitti"), menu(app)) {
+        let _ = t.set_menu(Some(m));
+    }
+}
+fn on_menu(app: &AppHandle, id: &str) {
+    match id {
+        "water" | "stretch" | "focus" => deed(app.clone(), id.into()),
+        "look" => play(app.clone(), "look".into()),
+        "room" => show_room(app, None),
+        "away" => {
+            shared(app).put_away.fetch_xor(true, Ordering::Relaxed);
+            show_strip(app);
+        }
+        "quit" => {
+            brain(app).save();
+            app.exit(0);
+        }
+        _ => {
+            if let Some(what) = id.strip_prefix("play:") {
+                play(app.clone(), what.into());
+            } else if let Some(n) = id.strip_prefix("hush:") {
+                {
+                    let mut b = brain(app);
+                    b.hush(&Clock::real(), n.parse().unwrap_or(0));
+                    b.save();
+                }
+                tell(app);
+            }
+        }
+    }
+    fresh_menu(app);
+}
+
+// ---------- the strip ----------
+
+fn show_strip(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("strip") else { return };
+    let hide = shared(app).put_away.load(Ordering::Relaxed) || brain(app).hidden;
+    if w.is_visible().unwrap_or(false) == hide {
+        let _ = if hide { w.hide() } else { w.show() };
+        let _ = app.emit_to("strip", "seen", !hide);
+    }
+}
+/// Keeps the strip exactly on the free part of the main screen, above the taskbar.
+fn place_strip(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("strip") else { return };
+    let Ok(Some(m)) = w.primary_monitor() else { return };
+    let a = m.work_area();
+    let (p, s) = (PhysicalPosition::new(a.position.x, a.position.y), PhysicalSize::new(a.size.width, a.size.height));
+    if w.outer_position().ok() != Some(p) || w.inner_size().ok() != Some(s) {
+        let _ = w.set_position(p);
+        let _ = w.set_size(s);
+    }
+}
+/// Clicks fall through the strip, except while the mouse is on a pet or holding one.
+fn follow_mouse(app: AppHandle) {
+    let (mut solid, mut last, mut n) = (None, (0, 0), 0u32);
+    loop {
+        thread::sleep(Duration::from_millis(33));
+        n = n.wrapping_add(1);
+        let Some(w) = app.get_webview_window("strip") else { return };
+        if !w.is_visible().unwrap_or(false) {
+            thread::sleep(Duration::from_millis(400));
+            continue;
+        }
+        let (Some(m), Ok(p), Ok(k)) = (watch::mouse(), w.outer_position(), w.scale_factor()) else { continue };
+        let (x, y) = (f64::from(m.0 - p.x) / k, f64::from(m.1 - p.y) / k);
+        let s = shared(&app);
+        let on = s.held.load(Ordering::Relaxed) || s.hits.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|r| x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3]);
+        if solid != Some(on) && w.set_ignore_cursor_events(!on).is_ok() {
+            solid = Some(on);
+        }
+        if m != last && n % 3 == 0 {
+            last = m;
+            let _ = app.emit_to("strip", "mouse", (x, y));
+        }
+    }
+}
+fn heartbeat(app: AppHandle) {
+    let (mut told, mut n) = (String::new(), 0u32);
+    loop {
+        thread::sleep(Duration::from_secs(1));
+        n = n.wrapping_add(1);
+        let sites = brain(&app).saved.settings.sites.clone();
+        let front = watch::front();
+        let seen = Seen {
+            idle: watch::idle(),
+            full: front.as_ref().is_some_and(|f| f.full),
+            site: front.and_then(|f| sites::find(&f.exe, &f.title, &sites)),
+        };
+        let c = Clock::real();
+        let (cheer, key) = {
+            let mut b = brain(&app);
+            let before = b.saved.sparks;
+            let kind = b.tick(&c, &seen);
+            if (b.dirty && n % 10 == 0) || n % 60 == 0 {
+                b.save();
+            }
+            let s = b.snapshot(&c);
+            let key = format!("{} {} {} {:?} {} {}", s.reason, s.hidden, s.quiet, s.site, s.eaten, s.today.date);
+            (kind.map(|kind| Cheer { kind, before, state: s }), key)
+        };
+        if let Some(x) = cheer {
+            let _ = app.emit("cheer", x);
+        }
+        // the room shows minutes, so it hears from us now and then too
+        if key != told || n % 20 == 0 {
+            if key != told {
+                fresh_menu(&app);
+            }
+            told = key;
+            tell(&app);
+        }
+        show_strip(&app);
+        if n % 5 == 0 {
+            place_strip(&app);
+        }
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        // opening Mitti twice just opens the room of the one already running
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show_room(app, None)))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, e| {
+                    if e.state == ShortcutState::Pressed {
+                        deed(app.clone(), "water".into());
+                    }
+                })
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![get_state, deed, settings, play, hits, open_menu, open_room])
+        .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
+        .setup(|app| {
+            let h = app.handle().clone();
+            let path = app.path().app_data_dir()?.join("mitti.json");
+            let first = !path.exists();
+            let mut b = Brain::load(path, &Clock::real());
+            b.save();
+            app.manage(Shared { brain: Mutex::new(b), hits: Mutex::default(), held: AtomicBool::new(false), put_away: AtomicBool::new(false) });
+            debug_assert_eq!(PETS.len(), 5);
+            // if another app already owns the keys, Mitti simply goes without them
+            let _ = app.global_shortcut().register(WATER_KEYS);
+            let mut tray = TrayIconBuilder::with_id("mitti").tooltip("Mitti").menu(&menu(&h)?).show_menu_on_left_click(true);
+            if let Some(i) = app.default_window_icon() {
+                tray = tray.icon(i.clone());
+            }
+            tray.build(app)?;
+            place_strip(&h);
+            if let Some(w) = app.get_webview_window("strip") {
+                let _ = w.set_ignore_cursor_events(true);
+            }
+            show_strip(&h);
+            if first {
+                show_room(&h, None);
+            }
+            let m = h.clone();
+            thread::spawn(move || follow_mouse(m));
+            thread::spawn(move || heartbeat(h));
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("Mitti could not start")
+        .run(|_, e| {
+            // closing the room must not close the pets
+            if let tauri::RunEvent::ExitRequested { api, code: None, .. } = e {
+                api.prevent_exit();
+            }
+        });
+}

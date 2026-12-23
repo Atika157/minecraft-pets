@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mitti</title>
+<link rel="stylesheet" href="room.css">
+</head>
+<body>
+<aside>
+ <h1>Mitti</h1>
+ <nav role="tablist" aria-label="Pages">
+  <button role="tab" data-tab="today">Today</button><button role="tab" data-tab="garden">Garden</button><button role="tab" data-tab="pets">Pets</button><button role="tab" data-tab="settings">Settings</button>
+ </nav>
+ <p class="sparks"><b id="sparks">0</b> sparks</p>
+</aside>
+<main>
+ <section data-page="today">
+  <div class="hero"><canvas id="live" aria-hidden="true"></canvas>
+   <div><h2 id="head">All good</h2><p id="sub"></p><button class="big" id="main"></button>
+    <div class="row"><button data-do="water">I drank water</button><button data-do="look">Rest my eyes</button><button data-do="stretch">I stretched</button><button data-do="focus" id="focus">Focus</button></div></div></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="card"><div class="line"><h3 id="nextT"></h3><span id="nextN"></span></div><div class="meter"><i id="nextB"></i></div></div>
+ </section>
+ <section data-page="garden" hidden>
+  <h2>Your garden</h2><p class="soft">Every glass grows a sunflower. Every eye break opens a hibiscus.</p>
+  <figure class="card plot"><canvas id="now" role="img"></canvas><figcaption id="nowC"></figcaption></figure>
+  <div class="week" id="week"></div>
+ </section>
+ <section data-page="pets" hidden>
+  <h2>Who is out?</h2><div class="cast" id="cast" role="group" aria-label="Pets"></div>
+  <div class="card dress"><canvas id="model" aria-hidden="true"></canvas><div><div class="line"><div><h3 id="pn"></h3><span class="soft" id="pi"></span></div><label class="sw"><span>On my screen</span><input type="checkbox" id="out"></label></div>
+   <h4>Clothes</h4><div class="chips" id="wear"></div><h4>Powers</h4><div class="chips" id="pow"></div></div></div>
+ </section>
+ <section data-page="settings" hidden>
+  <h2>Settings</h2>
+  <div class="card form"><h3>Reminders</h3>
+   <label><span>Water every</span><select data-n="water_min" data-o="30,45,60,90,120" data-u="minutes"></select></label>
+   <label><span>Glasses a day</span><select data-n="water_goal" data-o="4,5,6,7,8,10,12" data-u="glasses"></select></label>
+   <label><span>Eye break every</span><select data-n="eye_min" data-o="10,20,30,45,60" data-u="minutes"></select></label>
+   <label><span>Stretch every</span><select data-n="stretch_min" data-o="45,60,90,120,180" data-u="minutes"></select></label>
+   <label><span>Focus lasts</span><select data-n="focus_min" data-o="15,25,45,60" data-u="minutes"></select></label>
+   <label><span>Bedtime</span><span class="pair"><input type="time" data-t="bed" aria-label="Bedtime"><input type="checkbox" data-b="bed_on" aria-label="Bedtime on"></span></label>
+   <label><span>I wake up at</span><input type="time" data-t="wake"></label></div>
+  <div class="card form"><h3>Scrolling</h3>
+   <label><span>Notice when I scroll</span><input type="checkbox" data-b="scroll_on"></label>
+   <label><span>Pets get angry after</span><select data-n="angry_min" data-o="3,5,7,10,15,20,30" data-u="minutes"></select></label>
+   <div class="chips" id="sites"></div>
+   <form id="add"><input id="site" placeholder="Add a site or app" aria-label="Add a site or app" autocomplete="off" maxlength="60"><button>Add</button></form></div>
+  <div class="card form"><h3>On my screen</h3>
+   <label><span>Size</span><select data-s="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
+   <label><span>Show the ground</span><input type="checkbox" data-b="ground"></label>
+   <label><span>Little tricks and chatter</span><input type="checkbox" data-b="tricks"></label>
+   <label><span>Start with Windows</span><input type="checkbox" data-b="autostart"></label></div>
+  <p class="soft">Everything stays in one small file on this computer. Right-click any pet for the quick menu. Press Ctrl + Alt + D anywhere to log a glass. Rani began as the bee from Pip by Abdullah Zafar (MIT).</p>
+ </section>
+</main>
+<script src="three.min.js"></script>
+<script src="models.js"></script>
+<script src="cast.js"></script>
+<script src="room.js"></script>
+</body>
+</html>

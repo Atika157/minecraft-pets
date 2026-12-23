@@ -1,0 +1,26 @@
+# Mitti
+
+Five blocky pets who live on your taskbar and look after you: Toffee the cat, Rani the bee, Ladoo the panda, Foxi the fox and Malai the rabbit.
+
+- They remind you to drink water, rest your eyes, stretch and go to bed. One click answers them.
+- When you scroll too long, Scrollu turns up. After 7 minutes the pets get angry. Close the site and they chase Scrollu away.
+- Good habits earn sparks. Sparks open clothes and powers. Every glass and eye break grows a flower in the garden.
+- They hide while anything is full screen.
+- Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` logs a glass from anywhere.
+
+Everything is saved in one file on your computer. Mitti never goes online.
+
+## Work on it
+
+Needs Node, Rust and the Microsoft C++ build tools.
+
+    npm install
+    npm run dev      # run it
+    npm test         # test the rules
+    npm run build    # make the installer
+
+The rules are in `src-tauri/src/brain.rs`. The pets are drawn in `ui/models.js`, what they say is in `ui/cast.js`, the taskbar is `ui/strip.js` and the main window is `ui/room.js`.
+
+## Credits
+
+Rani began as the bee from [Pip](https://github.com/AbdullahZafs/pip-pet) by Abdullah Zafar, used under the MIT licence. The full notice is in `ui/models.js`. Drawing uses three.js (MIT). The fonts are Nunito and Pixelify Sans (SIL Open Font License).
