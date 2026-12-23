@@ -53,7 +53,7 @@ const wake=p=>{if(p&&p.napping){p.napping=false;feel(p);if(p.id==='toffee')move(
 
 /* ---------- one bubble at a time ---------- */
 let who=null,until=0,begged=false;const bub=$('#bubble'),ans=$('#answer');
-function say(p,text,secs=5,label,act){if(!p)return;who=p;until=now+secs;$('#words').textContent=text;bub.classList.toggle('mad',S.reason==='angry');ans.hidden=!label;ans.textContent=label||'';ans.onclick=act||null;bub.hidden=true;void bub.offsetWidth;bub.hidden=false}
+function say(p,text,secs=5,label,act){if(!p)return;who=p;until=now+secs;alive=now;$('#words').textContent=text;bub.classList.toggle('mad',S.reason==='angry');ans.hidden=!label;ans.textContent=label||'';ans.onclick=act||null;bub.hidden=true;void bub.offsetWidth;bub.hidden=false}
 const hush=()=>{bub.hidden=true;who=null;asking=''},line=(p,k)=>pick(CAST[p.id].say[k]);
 function talk(p,k,secs,label,act){if(p)say(p,line(p,k),secs,label,act)}
 const ASK={thirsty:['I drank water',()=>{hush();call('deed',{kind:'water'})}],tired:['Rest for 20 seconds',()=>startRest()],stretch:['I stretched',()=>{hush();call('deed',{kind:'stretch'})}]};
@@ -186,7 +186,7 @@ function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||vill
  /* When they sit still, or nobody is at the computer, the last picture simply stays. Without new
     pictures the system takes back about 100 MB of graphics memory. */
  const sig=mob.map(p=>p.id+p.mood+p.fit).join()+cv.dataset.k;
- if(sig!==drawn||busy||held||rest||chat||!bub.hidden||!(stuck()||S.reason==='away')||['sad','worried','angry'].includes(S.reason)||t<lookT+3||mob.some(p=>p.fly>.02||p.mood!==p.home))alive=t;
+ if(sig!==drawn||busy||held||rest||chat||!(stuck()||S.reason==='away')||['sad','worried','angry'].includes(S.reason)||t<lookT+3||mob.some(p=>p.fly>.02||p.mood!==p.home))alive=t;
  resting=t-alive>2.5;if(!resting){drawn=sig;R.render(world,cam)}return busy}
 let drawn='',alive=0,resting=false;
 
