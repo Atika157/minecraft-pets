@@ -20,7 +20,6 @@ pub const PETS: [&str; 5] = ["toffee", "rani", "panda", "foxi", "malai"];
 pub const WEAR_AT: [u32; 5] = [20, 50, 110, 220, 260];
 pub const AWAY: u64 = 300;
 pub const EYE_SECS: u64 = 20;
-const SCROLLU_AT: u64 = 60;
 const EATS_AT: u64 = 600;
 const FORGET_SCROLL: u64 = 120; // a quick tab switch does not reset the timer
 const GLASS_GAP: i64 = 20 * 60; // one glass counts at most this often
@@ -37,6 +36,7 @@ pub struct Settings {
     pub worn: BTreeMap<String, u8>,
     pub size: u32,     // percent, 60 to 200
     pub theme: String, // light, dark, auto
+    pub accent: String, // berry, plum, rose, sage
     pub ground: bool,
     pub tricks: bool,
     pub autostart: bool,
@@ -51,6 +51,8 @@ pub struct Settings {
     pub wake: (u32, u32),
     pub scroll_on: bool,
     pub angry_min: u64,
+    pub scrollu_on: bool, // may Scrollu walk onto the screen?
+    pub scrollu_min: u64, // minutes of scrolling before Scrollu comes
     pub sites: Vec<String>,
     /// where a flower was moved to: "water3" -> x, z
     pub garden: BTreeMap<String, (f32, f32)>,
@@ -62,6 +64,7 @@ impl Default for Settings {
             worn: BTreeMap::new(),
             size: 100,
             theme: "light".into(),
+            accent: "berry".into(),
             ground: false,
             tricks: true,
             autostart: false,
@@ -76,6 +79,8 @@ impl Default for Settings {
             wake: (6, 0),
             scroll_on: true,
             angry_min: 7,
+            scrollu_on: true,
+            scrollu_min: 1,
             sites: default_sites(),
             garden: BTreeMap::new(),
         }
@@ -101,6 +106,10 @@ impl Settings {
         self.stretch_min = self.stretch_min.clamp(30, 300);
         self.focus_min = self.focus_min.clamp(10, 90);
         self.angry_min = self.angry_min.clamp(2, 120);
+        self.scrollu_min = self.scrollu_min.clamp(1, self.angry_min);
+        if !["berry", "plum", "rose", "sage"].contains(&self.accent.as_str()) {
+            self.accent = "berry".into();
+        }
         for t in [&mut self.bed, &mut self.wake] {
             *t = (t.0.min(23), t.1.min(59));
         }
@@ -150,6 +159,8 @@ pub struct Snapshot {
     pub eaten: u64,
     pub water_mins: i64,
     pub focus_left: i64,
+    pub eye_left: u64, // minutes until the next eye break and stretch
+    pub stretch_left: u64,
     pub settings: Settings,
     pub today: Day,
     pub history: Vec<Day>,
@@ -240,6 +251,8 @@ impl Brain {
             eaten: if self.site.is_some() && self.scroll >= EATS_AT { (self.scroll - EATS_AT) / 60 + 1 } else { 0 },
             water_mins: (c.now - self.saved.last_water).max(0) / 60,
             focus_left: (self.focus_end - c.now).max(0),
+            eye_left: (self.saved.settings.eye_min * 60).saturating_sub(self.screen).div_ceil(60),
+            stretch_left: (self.saved.settings.stretch_min * 60).saturating_sub(self.sitting).div_ceil(60),
             settings: self.saved.settings.clone(),
             today: self.saved.today.clone(),
             history: self.saved.history.clone(),
@@ -386,7 +399,7 @@ impl Brain {
             self.saved.today.scroll_secs += gap;
         } else if self.scroll > 0 {
             self.off += gap;
-            if self.scroll >= SCROLLU_AT && !self.escaped && !away && self.off >= 3 {
+            if self.scroll >= self.saved.settings.scrollu_min * 60 && !self.escaped && !away && self.off >= 3 {
                 self.escaped = true;
                 cheer = Some(self.deed("escape"));
             }
@@ -416,7 +429,7 @@ impl Brain {
             "happy"
         } else if scrolling && self.scroll > s.angry_min * 60 {
             "angry"
-        } else if scrolling && self.scroll >= SCROLLU_AT {
+        } else if scrolling && self.scroll >= s.scrollu_min * 60 {
             "worried"
         } else if busy {
             "happy"
@@ -630,6 +643,20 @@ mod tests {
         s.garden.insert("eye2".into(), (900.0, 0.0));
         l.b.change(&l.c, s);
         assert_eq!(l.b.saved.settings.garden.into_iter().collect::<Vec<_>>(), [("water1".to_string(), (4.5, -3.0))]);
+    }
+    #[test]
+    fn scrollu_comes_when_you_said_and_never_after_the_anger() {
+        let mut l = Life::at(12, 0);
+        let mut s = l.b.saved.settings.clone();
+        (s.scrollu_min, s.angry_min) = (3, 7);
+        l.b.change(&l.c, s.clone());
+        l.live(2 * 60 + 50, reels());
+        assert_eq!(l.b.reason, "happy");
+        l.live(15, reels());
+        assert_eq!(l.b.reason, "worried");
+        s.scrollu_min = 50;
+        l.b.change(&l.c, s);
+        assert_eq!(l.b.saved.settings.scrollu_min, 7);
     }
     #[test]
     fn clothes_need_their_sparks() {

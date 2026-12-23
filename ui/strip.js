@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s),pick=a=>a[Math.floor(Math.random()*a.length
 const world=scene(),cv=R.domElement,PX=4.9,LOW=46;
 document.body.prepend(cv);R.setClearColor(0,0);
 let S=null,mob=[],now=0,seen=true,unit=PX,WW=300,H=LOW,floor=2.5;
-let held=null,mouse=null,lookT=-9,rest=0,villain=null,chase=false,picnicG=null,picnicEnd=0,nextTalk=20,nextAsk=0,asking='';
+let visit=0,held=null,mouse=null,lookT=-9,rest=0,villain=null,chase=false,picnicG=null,picnicEnd=0,nextTalk=20,nextAsk=0,asking='';
 const balls=[],foods=[],blocks=[],groundG=G(world);
 const get=id=>mob.find(p=>p.id===id),name=p=>CAST[p.id].name,edge=()=>WW/2-7,calm=()=>S&&S.reason==='happy'||S&&['thirsty','tired','stretch'].includes(S.reason);
 const MOOD={away:'asleep',bed:'asleep',angry:'angry',worried:'worried',thirsty:'thirsty',tired:'tired',stretch:'happy',happy:'happy'};
@@ -59,9 +59,11 @@ function state(s){const old=S;S=s;const first=!old;
  if(first||old.settings.size!==s.settings.size||old.settings.ground!==s.settings.ground)resettle();
  if(themeNow!==s.settings.theme)setTheme(s.settings.theme);cast();
  if(first||old.reason!==s.reason){if(asking&&asking!=='rest'&&asking!==s.reason)hush();if(rest&&['angry','worried','away'].includes(s.reason)){rest=0;hush()}nextAsk=now+(first?3:.6);
-  if(['worried','angry'].includes(s.reason)){mob.forEach(p=>{p.napping=false;p.y||(p.mv=null)});endPicnic();if(!villain&&seen)arrive()}
+  if(['worried','angry'].includes(s.reason)){mob.forEach(p=>{p.napping=false;p.y||(p.mv=null)});endPicnic()}
   else if(villain&&!chase){chase=true;mob.forEach(p=>p.napping=false)}
   feelAll()}
+ /* Scrollu is here for as long as the scrolling lasts, if the settings allow it */
+ const bad=['worried','angry'].includes(s.reason);if(bad&&s.settings.scrollu_on){visit=0;if(seen&&(!villain||chase))arrive()}else if(bad&&villain&&!chase)chase=true;
  blocks.forEach((b,i)=>b.to=villain&&!chase&&i>=blocks.length-Math.min(s.eaten,Math.floor(blocks.length*.35))?-14:0)}
 function cheer(c){const old=S?S.sparks:c.before;state(c.state);const k=c.kind,L=mob.filter(p=>p!==held);if(!L.length)return;const p=who&&L.includes(who)?who:pick(L);
  if(k==='again')return say(p,'Nice try. One glass at a time.',4);if(k==='rest')return say(p,'You’re well rested already.',4);
@@ -75,7 +77,7 @@ function cheer(c){const old=S?S.sparks:c.before;state(c.state);const k=c.kind,L=
 
 /* ---------- Scrollu ---------- */
 function arrive(){if(villain)world.remove(villain.g);villain=make(world,'scrollu');Object.assign(villain,{x:WW/2+9,y:0,fly:0,bite:0});chase=false}
-function villainStep(t,dt){const v=villain;if(!v)return;
+function villainStep(t,dt){const v=villain;if(!v)return;if(visit&&t>visit&&!chase){visit=0;chase=true}
  if(chase){v.x+=34*dt;if(v.x>WW/2+14||still){world.remove(v.g);villain=null;chase=false;mob.forEach(p=>{if(!p.pw&&calm())brief(p,'party')})}}
  else{const up=blocks.filter(b=>!b.to),g=up[up.length-1],goal=Math.min(WW/2-10,g?g.x-3:1e9);if(v.x>goal+.5)v.x-=13*dt;else if(v.x<goal-1)v.x+=13*dt;else if(t>v.bite){v.mv=t;v.bite=t+5}}
  v.g.position.set(v.x,0,3);v.g.rotation.y=chase?.8:-.6;pose(v,t,chase||!still)}
@@ -89,6 +91,8 @@ const PLAYS={
  basket(){const p=get('malai');if(!p)return;if(picnicG)return endPicnic();picnicG=G(world);const g=picnic(picnicG);g.visible=true;picnicG.scale.setScalar(.8);picnicG.x=lim(p.x-4,-WW/2+11,WW/2-11);picnicG.position.set(picnicG.x,1.2,-1);picnicEnd=now+180;p.to=picnicG.x+4.2;say(p,'It’s picnic weather today!',4)},
  fly(){const p=get('rani');if(!p||p.y)return;p.flyTo=Math.min(innerHeight/unit*.6,70);p.to=-Math.sign(p.x||1)*edge()*.8;p.wait=9;say(p,'One lap, then work.',3)},
  look(){startRest()},
+ /* a short visit, only to say hello */
+ scrollu(){if(villain)return;mob.forEach(wake);arrive();visit=now+9;mob.forEach(p=>brief(p,'worried',8));talk(pick(mob),'worried',5)},
  power(a){const [id,n]=a.split('.'),p=get(id);if(p&&!p.y&&p!==held&&!p.pw){wake(p);p.home=MOOD[S.reason];power(p,+n,now)}}};
 function endPicnic(){if(picnicG){world.remove(picnicG);picnicG=null}}
 function toyStep(t,dt){const e=WW/2-3;

@@ -245,6 +245,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("play:fox", "Call Foxi", out("foxi"))?,
         &item("play:basket", "Picnic with Malai", out("malai"))?,
         &item("play:fly", "Send Rani flying", out("rani"))?,
+        &item("play:scrollu", "Invite Scrollu over", true)?,
     ])?;
     let hush = Submenu::with_items(app, if s.quiet { "Quiet (on)" } else { "Quiet for" }, true, &[
         &item("hush:30", "30 minutes", true)?,

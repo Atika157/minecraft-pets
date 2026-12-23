@@ -5,7 +5,7 @@ const T=window.__TAURI__,call=(c,a)=>T.core.invoke(c,a).catch(e=>console.warn(c,
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],pick=a=>a[Math.floor(Math.random()*a.length)];
 $$('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.i)));$$('button[title]').forEach(b=>b.setAttribute('aria-label',b.title));
 let S=null,tab='',who='toffee',now=0,metric='water',dayOn='';
-const time=s=>s<3600?`${Math.floor(s/60)}m`:`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`,many=(n,w,p=w+'s')=>`${n} ${n===1?w:p}`,noon=d=>new Date(d+'T12:00');
+const time=s=>s<3600?`${Math.floor(s/60)}m`:`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`,many=(n,w,p=w+'s')=>`${n} ${n===1?w:p}`,noon=d=>new Date(d+'T12:00'),two=n=>String(n).padStart(2,'0');
 /* change a few settings and send them all; Rust checks them */
 const save=o=>{S.settings={...S.settings,...o};call('settings',{new:S.settings})};
 let toastT=0;const toast=t=>{$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),2400)};
@@ -13,7 +13,7 @@ let toastT=0;const toast=t=>{$('#toast').textContent=t;$('#toast').classList.add
 const put=(q,html)=>{const e=typeof q==='string'?$(q):q;if(e.k!==html){e.k=html;e.innerHTML=html}};
 
 /* ---------- tabs ---------- */
-function open(t){tab=$(`[data-page="${t}"]`)?t:'today';$$('[data-page]').forEach(s=>s.hidden=s.dataset.page!==tab);$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));$('main').scrollTop=0;if(S)show()}
+function open(t){if(t==='scrolling')t='scrollu';tab=$(`[data-page="${t}"]`)?t:'today';$$('[data-page]').forEach(s=>s.hidden=s.dataset.page!==tab);$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));$('main').scrollTop=0;if(S)show()}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.tab)};
 $('nav').onkeydown=e=>{const L=$$('[data-tab]'),i=L.indexOf(document.activeElement),d={ArrowDown:1,ArrowUp:-1}[e.key];if(d){e.preventDefault();const b=L[(i+d+L.length)%L.length];b.focus();open(b.dataset.tab)}};
 
@@ -23,41 +23,66 @@ function stand(c,H=29,mid=11){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',s
  brief(m,secs){if(!v.p||v.p.pw)return;v.p.set(m);clearTimeout(v.tm);v.tm=setTimeout(()=>{v.tm=0;v.p.set(v.p.home)},secs*1000)},
  draw(t){if(!v.p||!c.clientWidth)return;v.yaw+=(v.want-v.yaw)*.15;v.p.g.rotation.y=v.yaw+Math.sin(t*.6)*.12;pose(v.p,still?.4:t,false);paint(c,s,H,mid,[13,18,34])}};
  c.onpointermove=e=>{const r=c.getBoundingClientRect();v.want=((e.clientX-r.left)/r.width-.5)*(e.buttons?6.2:1.6)};c.onpointerleave=()=>v.want=0;return v}
-const live=stand($('#live'),33,12.5),model=stand($('#model'));
+const live=stand($('#live'),34,13.5),model=stand($('#model'));
 function photo(c,id,fit){const k=id+fit;if(c.k===k||!c.clientWidth)return;c.k=k;const sc=scene(),p=make(sc,id);p.fit=fit;p.set('happy');p.seed=0;pose(p,0,false);paint(c,sc,28,10.5,[13,18,34])}
 
 /* ---------- today ---------- */
-const FEEL={happy:['escape','All good','Everything’s on track','Everyone is happy.'],away:['faint','Napping','See you soon','Move the mouse and they wake up.'],bed:['focus','Bedtime','Time for bed','They are asleep. You should be too.'],thirsty:['water','Thirsty','Time for some water',''],tired:['eye','Tired eyes','Rest your eyes','Look at something far away for 20 seconds.'],stretch:['stretch','Stiff','Time to stretch','Stand up and reach for the ceiling.'],worried:['stretch','Scrolling','Scrollu is here','Close it now and earn 2 sparks.'],angry:['pink','Angry','That’s enough scrolling','']};
+const FEEL={happy:['escape','All good','Everything’s on track','Everyone is happy.'],away:['faint','Napping','See you soon','Move the mouse and they wake up.'],bed:['focus','Bedtime','Time for bed','They are asleep. You should be too.'],thirsty:['water','Thirsty','Time for some water',''],tired:['eye','Tired eyes','Rest your eyes','Look at something far away for 20 seconds.'],stretch:['stretch','Stiff','Time to stretch','Stand up and reach for the ceiling.'],worried:['stretch','Scrolling','Scrollu is here','Close the site now and earn 2 sparks.'],angry:['pink','Angry','That’s enough scrolling','']};
 const GO={water:['drop','I drank water'],look:['eye','Start 20 seconds'],stretch:['stretch','I stretched'],focus:['timer','Stop focus']};
 const doIt=k=>k==='look'?(call('play',{what:'look'}),toast('Look far away. Your pets are counting.')):call('deed',{kind:k});
 $('.acts').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hush')return menu($('#menu').hidden);if(b.dataset.q!=null){menu(false);call('hush',{minutes:+b.dataset.q});return toast(+b.dataset.q?'Shh. Reminders are quiet.':'Reminders are back on.')}doIt(b.dataset.do)};
 function menu(v){$('#menu').hidden=!v;$('#hush').setAttribute('aria-expanded',v)}
 addEventListener('pointerdown',e=>{if(!e.target.closest('.tray'))menu(false)});addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 let said='';const speak=(t)=>{$('#heroSay').hidden=false;if($('#heroSay').firstChild.textContent!==t)$('#heroSay').firstChild.textContent=t};
-$('#stage').onclick=e=>{if(!live.p||live.p.home==='asleep')return;live.brief('love',2.4);const r=$('#stage').getBoundingClientRect();heartsAt($('#stage'),r.width*.5+58,r.height*.42,1.3);speak(pick(CAST[live.id].say.love.concat(CAST[live.id].say.happy)))};
-const RING=[['water','Water',52],['eye','Eye breaks',38],['stretch','Stretches',24]];
-$('#rings').innerHTML=RING.map(([c,,r])=>`<circle class="bg" cx="60" cy="60" r="${r}" stroke="var(--${c})"/><circle class="arc" cx="60" cy="60" r="${r}" stroke="var(--${c})" stroke-dasharray="${6.2832*r}" stroke-dashoffset="${6.2832*r}"/>`).join('');
-const NAMES={water:['drop','Glass of water'],eye:['eye','Eye break'],stretch:['stretch','Stretch'],focus:['timer','Focus time'],escape:['phone','Stopped scrolling']};
-function today(){const d=S.today,s=S.settings,h=new Date().getHours(),id=s.pets.includes(live.id)?live.id:s.pets[0];live.set(id,s.worn[id]||0,MOOD[S.reason]||S.reason);
- $('#hello').textContent=h<5?'Still awake?':h<12?'Good morning':h<18?'Good afternoon':'Good evening';$('#date').textContent=new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
- let [c,pill,a,b]=FEEL[S.reason],m={tired:'look',stretch:'stretch'}[S.reason]||'water';
- if(S.reason==='happy'){const left=s.water_min-S.water_mins;b=`${CAST[id].name} is happy.${left>0?` Next water in about ${many(left,'minute')}.`:''}`}
+$('#stage').onclick=e=>{if(!live.p||live.p.home==='asleep')return;live.brief('love',2.4);const r=$('#stage').getBoundingClientRect();heartsAt($('#stage'),r.width*.5+58,r.height*.45,1.3);speak(pick(CAST[live.id].say.love.concat(CAST[live.id].say.happy)))};
+const NAMES={water:['drop','Glass of water'],eye:['eye','Eye break'],stretch:['stretch','Stretch'],focus:['timer','Focus time'],escape:['ghost','Chased Scrollu away']};
+const HABIT=[['water','Drink water','water'],['eye','Rest my eyes','look'],['stretch','Stretch','stretch'],['focus','Focus time','focus'],['escape','Chase Scrollu away','']];
+const goals=()=>({water:S.settings.water_goal,eye:8,stretch:3,focus:2});
+/* days in a row, today included once it is done */
+const run=(k,n)=>{let r=S.today[k]>=n?1:0;for(const q of S.history.slice().reverse()){if(q[k]<n)break;r++}return r};
+const clockAt=(h,m)=>new Date(2000,0,1,h,m).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),soon=m=>m<60?`in ${m} min`:`in ${Math.floor(m/60)}h ${m%60}m`;
+/* hills, sky and flowers behind the greeting; one more flower for every good habit */
+const PLACES=[[770,268],[606,284],[708,296],[655,262],[742,300],[570,300],[792,300],[628,302],[682,276],[592,262],[728,272],[548,280]];
+function scenery(){const d=S.today,L=['water','eye','stretch','focus'].flatMap(k=>Array(Math.min(d[k],8)).fill(k)).slice(0,PLACES.length);
+ put('#scene',`<circle class="sun" cx="655" cy="36" r="21"/>${[[480,48],[610,30],[350,70],[740,100],[540,90],[430,28]].map(([x,y])=>`<circle class="st" cx="${x}" cy="${y}" r="1.600"/>`).join('')}<path class="cl" d="M430 74a16 16 0 0 1 30-8 20 20 0 0 1 38 4 14 14 0 0 1 2 28h-66a13 13 0 0 1-4-24zM600 46a11 11 0 0 1 21-5 14 14 0 0 1 26 3 10 10 0 0 1 1 19h-45a9 9 0 0 1-3-17z"/><g class="hill"><path d="M300 262q130-74 270-24t240-34v120H300z" fill="#b9dfb0"/><path d="M0 300q220-66 430-24t380-26v80H0z" fill="#98cd8e"/><path d="M330 318q200-52 470-28v30z" fill="#7fbd78"/></g>${L.map((k,i)=>`<g transform="translate(${PLACES[i][0]-16} ${PLACES[i][1]-40}) scale(.58)">${BLOOM[k]}</g>`).join('')}`)}
+let fEnd=0,fLen=1;
+function today(){const d=S.today,s=S.settings,h=new Date().getHours(),g=goals(),id=s.pets.includes(live.id)?live.id:s.pets[0];live.set(id,s.worn[id]||0,MOOD[S.reason]||S.reason);
+ $('#hello').textContent=h<5?'Still awake?':h<12?'Good morning':h<18?'Good afternoon':'Good evening';$('#date').textContent=new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});$('#hero').classList.toggle('night',h<6||h>=19);scenery();
+ let [,pill,a,b]=FEEL[S.reason],m={tired:'look',stretch:'stretch'}[S.reason]||'water';
+ if(S.reason==='happy')b=`${CAST[id].name} is happy. Keep going, gently.`;
  if(S.reason==='thirsty')b=`${many(S.water_mins,'minute')} since your last glass.`;if(S.reason==='angry')b=`${time(S.scroll_secs)} of scrolling. Close it and they calm down.`;
- if(S.focus_left){[c,pill,a,b,m]=['focus','Focus','Focus time',`${many(Math.ceil(S.focus_left/60),'minute')} left. The pets are keeping quiet.`,'focus']}else if(S.quiet&&S.reason==='happy')[c,pill,a,b]=['faint','Quiet','Quiet time','Reminders are off for now.'];
- $('#state').style.setProperty('--c',`var(--${c})`);$('#state').lastChild.textContent=pill;$('#head').textContent=a;$('#sub').textContent=b;put('#main',icon(GO[m][0])+GO[m][1]);$('#main').dataset.do=m;
- $$('.tray [data-do]').forEach(x=>x.hidden=x.dataset.do===m);$('#focus').title=`Focus for ${s.focus_min} minutes`;$('#hush').classList.toggle('on',S.quiet);$('#unhush').hidden=!S.quiet;
+ if(S.focus_left)[pill,a,b,m]=['Focus','Focus time','The pets are keeping quiet for you.','focus'];else if(S.quiet&&S.reason==='happy')[pill,a,b]=['Quiet','Quiet time','Reminders are off for now.'];
+ $('#state').textContent=pill;$('#head').textContent=a;$('#sub').textContent=b;put('#main',icon(GO[m][0])+GO[m][1]);$('#main').dataset.do=m;
+ const n=d.water+d.eye+d.stretch+d.focus;$('#tagW').textContent=`${d.water} of ${g.water} glasses`;$('#tagB').textContent=`${n} in bloom`;
+ $$('.tray [data-do]').forEach(x=>x.hidden=x.dataset.do===m);$('#hush').classList.toggle('on',S.quiet);$('#unhush').hidden=!S.quiet;
  const mood=id+S.reason;if(said!==mood){said=mood;const L=CAST[id].say[S.reason];if(L)speak(pick(L));else $('#heroSay').hidden=true}
- const goal=[s.water_goal,8,3];$$('#rings .arc').forEach((x,i)=>{const n=6.2832*RING[i][2];x.style.strokeDashoffset=n*(1-Math.min(1,d[RING[i][0]]/goal[i]));x.style.opacity=d[RING[i][0]]?1:0});
- put('#legend',RING.map(([k,n],i)=>`<li style="--c:var(--${k})"><i></i><b>${d[k]} <span>/ ${goal[i]}</span></b><small>${n}</small></li>`).join(''));
- let run=d.water>=s.water_goal?1:0;for(const q of S.history.slice().reverse()){if(q.water<s.water_goal)break;run++}
- put('#facts',[['screen','focus','Screen time',time(d.screen_secs)],['phone','eye','Scrolling',time(d.scroll_secs)],['flame','stretch','Water streak',many(run,'day')]].map(([i,c,n,v])=>`<div style="--c:var(--${c})">${icon(i)}<p><small>${n}</small><b>${v}</b></p></div>`).join(''));
- track();const n=PRIZES.find(p=>p.at>S.sparks),i=PRIZES.indexOf(n),from=i>0?PRIZES[i-1].at:0;
- $('#nextT').textContent=n?`Next: ${n.kind==='power'?'a new power':'new clothes'} for everyone`:'You have won everything';$('#nextN').textContent=n?`${many(n.at-S.sparks,'spark')} to go`:'';$('#nextB').style.width=(n?(S.sparks-from)/(n.at-from)*100:100)+'%'}
+ const K=Object.keys(g),part=K.reduce((q,k)=>q+Math.min(1,d[k]/g[k]),0)/K.length,full=K.filter(k=>d[k]>=g[k]).length,arc=2*Math.PI*61;$('#pct').textContent=Math.round(part*100)+'%';$('#pctN').textContent=`${full} of ${K.length} habits`;$('#glow').style.strokeDasharray=arc;$('#glow').style.strokeDashoffset=arc*(1-part);$('#glow').style.opacity=part?1:0;
+ /* what comes next, soonest first */
+ const now=new Date(),min=now.getHours()*60+now.getMinutes(),till=([H,M])=>(H*60+M-min+1440)%1440,L=[['water','Glass of water',Math.max(0,s.water_min-S.water_mins)],['eye','Eye break',S.eye_left],['stretch','Stretch',S.stretch_left]];if(s.bed_on)L.push(['focus','Bedtime',S.reason==='bed'?0:till(s.bed),clockAt(...s.bed)]);
+ put('#next',S.quiet?`<li style="--c:#e8c08e"><i></i><b>Quiet time</b><span>reminders are off</span></li>`:L.sort((x,y)=>x[2]-y[2]).map(([c,t,q,at])=>`<li style="--c:var(--${c})"><i></i><b>${t}</b><span>${q<=0?'<em>Now</em>':''}${at?at+' · ':''}${q<=0?'it’s time':soon(q)}</span></li>`).join(''));
+ track();put('#habits',HABIT.map(([k,t,act])=>{const goal=g[k],done=goal?d[k]>=goal:d[k]>0,r=run(k,goal||1);return`<button class="habit ${done?'done':''}" style="--c:var(--${k})" ${act?`data-do="${act}"`:'data-go="scrollu"'}><div><u>${icon(done?'check':act?'plus':'ghost')}</u>${r?`<s>${icon('flame')}${r}</s>`:''}</div><b>${t}</b><small>${goal?`${d[k]} / ${goal}`:many(d[k],'time')}</small>${bloomPic(k)}</button>`}).join(''));
+ const left=g.water-d.water;$('#drN').textContent=`${d.water} of ${g.water} glasses`;put('#drC',`${d.water} <span>/ ${g.water}</span>`);$('#drL').textContent=left>0?`${left} more to go`:'All done. Lovely.';$('#lv').style.transform=`translateY(${(104*(1-Math.min(1,d.water/g.water))).toFixed(1)}px)`;put('#cups',Array.from({length:g.water},(_,i)=>`<i class="${i<d.water?'on':''}"></i>`).join(''));
+ $('#foN').textContent=`${many(d.focus,'round')} today`;put('#lens',[...new Set([15,25,45,60,s.focus_min])].sort((x,y)=>x-y).map(q=>`<button class="pill" data-f="${q}" aria-pressed="${q===s.focus_min}">${q}</button>`).join(''));$$('#lens button').forEach(x=>x.disabled=!!S.focus_left);$('#foB').textContent=S.focus_left?'Stop':'Start focus';$('#foS').textContent=S.focus_left?'FOCUS':'READY';clock();
+ const lim=s.angry_min*60;put('#facts',[['focus','Screen time',time(d.screen_secs),d.screen_secs/36000],['eye','Scrolling',time(d.scroll_secs),d.scroll_secs/3600],['water','Water streak',many(run('water',g.water),'day'),run('water',g.water)/7]].map(([c,t,v,w])=>`<div style="--c:var(--${c})"><span>${t}</span><p class="meter"><i style="width:${Math.min(100,w*100).toFixed(0)}%"></i></p><b>${v}</b></div>`).join(''));
+ const here=['worried','angry'].includes(S.reason);$('#scH').textContent=here?'Scrollu is here!':'Scrollu is away';$('#scP').textContent=here?'Close the site and the pets chase Scrollu off.':d.escape?`You chased Scrollu away ${many(d.escape,'time')} today.`:'All quiet. Keep it that way.';monster($('#mini'),here?'angry':'happy')}
+/* the focus clock ticks here, so Rust only has to tell us when it ends */
+function clock(){const l=Math.max(0,fEnd?Math.round((fEnd-Date.now())/1000):S.settings.focus_min*60),t=`${two(Math.floor(l/60))}:${two(l%60)}`,all=S.settings.focus_min*60,arc=2*Math.PI*60;$('#foT').textContent=t;$('#foA').style.strokeDasharray=arc;$('#foA').style.strokeDashoffset=fEnd?arc*(1-Math.min(1,l/all)):0;$('#chip').hidden=!fEnd||tab==='today';$('#chip b').textContent=t}
+setInterval(()=>{if(S&&fEnd)clock()},500);$('#chip').onclick=()=>open('today');
+$('[data-page=today]').addEventListener('click',e=>{const f=e.target.closest('[data-f]'),b=e.target.closest('[data-do]'),go=e.target.closest('[data-go],#toScrollu');if(f){save({focus_min:+f.dataset.f});today()}else if(b&&!b.closest('.acts'))doIt(b.dataset.do);else if(go)open('scrollu')});
+$('#level').onclick=()=>open('pets');
 /* the day as a line, from waking up to midnight */
 function track(){const t=new Date(),from=new Date(t),E=S.today.events||[];from.setHours(Math.min(S.settings.wake[0],t.getHours(),...E.map(e=>new Date(e[0]*1000).getHours())),0,0,0);const end=new Date(t);end.setHours(24,0,0,0);const x=q=>Math.max(0,Math.min(100,(q-from)/(end-from)*100)).toFixed(1),H=[];
  for(let h=from.getHours();h<24;h+=3)H.push(h);
- put('#track',`<u></u><em style="width:${x(t)}%"></em>`+H.map(h=>{const q=new Date(from);q.setHours(h);return`<span style="left:${x(q)}%">${q.toLocaleTimeString([],{hour:'numeric'})}</span>`}).join('')+(E.length?E.map(([s,k])=>`<b style="left:${x(s*1000)}%;--c:var(--${k})" title="${NAMES[k][1]}, ${new Date(s*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}">${icon(NAMES[k][0])}</b>`).join(''):'<p>Your good habits show up here.</p>'));
- $('#dayN').textContent=E.length?`${many(E.length,'good habit')} so far`:''}
+ put('#track',`<u></u><em style="width:${x(t)}%"></em>`+H.map(h=>{const q=new Date(from);q.setHours(h);return`<span style="left:${x(q)}%">${q.toLocaleTimeString([],{hour:'numeric'})}</span>`}).join('')+E.map(([s,k])=>`<b style="left:${x(s*1000)}%;--c:var(--${k})" title="${NAMES[k][1]}, ${new Date(s*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}">${icon(NAMES[k][0])}</b>`).join(''));
+ $('#dayN').textContent=E.length?`${many(E.length,'good habit')} so far`:'tap a card when you have done it'}
+
+/* ---------- Scrollu ---------- */
+const beast=stand($('#beast'),31,11.5);
+function monster(c,mood){if(c.k===mood||!c.clientWidth)return;c.k=mood;const sc=scene(),p=make(sc,'scrollu',mood);p.seed=0;p.g.rotation.y=-.25;pose(p,.4,false);paint(c,sc,29,11,[13,18,34])}
+function scrollu(){const d=S.today,s=S.settings,here=['worried','angry'].includes(S.reason),n=S.site?S.scroll_secs:0;beast.set('scrollu',0,S.reason==='angry'?'angry':'happy');
+ $('#scState').textContent=here?'On your screen right now':!s.scroll_on?'Not watching':S.site?'Getting closer…':'Hiding, for now';$('#scBig').textContent=here?`${time(n)} of scrolling`:!s.scroll_on?'Scrollu is asleep':S.site?`Comes at ${many(s.scrollu_min,'minute')}`:'No scrolling. No Scrollu.';
+ $('#scBar').style.width=Math.min(100,n/(s.angry_min*60)*100)+'%';$('#scToday').textContent=time(d.scroll_secs);$('#scWin').textContent=many(d.escape,'time');forms()}
+$('#invite').onclick=()=>{if(['worried','angry'].includes(S.reason))return toast('Scrollu is already here.');if(S.reason==='bed')return toast('It’s bedtime. Try tomorrow.');beast.p.mv=now;call('play',{what:'scrollu'});toast('Look at your taskbar. The pets will handle it.')};
 
 /* ---------- garden ---------- */
 let G3=null,nightNow=null,nightBy=null;
@@ -68,7 +93,7 @@ function garden(){const first=!G3;if(first){G3=Garden($('#plot'),{today:()=>true
  if(nightBy===null&&nightNow!==dark())setNight(dark(),first);const d=shown(),n=Object.keys(KINDS).reduce((a,k)=>a+(d[k]||0),0);G3.sync(S,d);
  $('#gWhen').textContent=n?`${many(n,'plant')} ${d===S.today?'today':'that day'}`:'Drink a glass to plant the first one';$('#gTidy').hidden=!Object.keys(S.settings.garden).length;
  put('#days',[S.today,...S.history.slice(-13).reverse()].map(q=>`<button data-d="${q.date}" aria-pressed="${q===d}">${q===S.today?'Today':noon(q.date).toLocaleDateString([],{weekday:'short',day:'numeric'})}</button>`).join(''));
- put('#kinds',Object.entries(KINDS).map(([k,q])=>`<div style="--c:var(--${k})">${icon(q.icon)}<p><b>${d[k]||0} ${q.name.toLowerCase()}${d[k]===1||k==='eye'||k==='focus'?'':'s'}</b><small>one per ${q.from}</small></p></div>`).join(''))}
+ put('#kinds',Object.entries(KINDS).map(([k,q])=>`<div style="--c:var(--${k})">${bloomPic(k)}<p><b>${d[k]||0} ${q.name.toLowerCase()}${d[k]===1||k==='eye'||k==='focus'?'':'s'}</b><small>one per ${q.from}</small></p></div>`).join(''))}
 $('#days').onclick=e=>{const b=e.target.closest('button');if(b){dayOn=b.dataset.d===S.today.date?'':b.dataset.d;garden()}};
 $('.tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tool)setTool(b.dataset.tool);else if(b.id==='gNight'){nightBy=1;setNight(!nightNow)}else{save({garden:{}});G3.sync(S,{...shown(),date:''});garden();toast('Every flower is back in its place.')}};
 
@@ -92,20 +117,19 @@ function pets(){const s=S.settings;$('#outN').textContent=`${s.pets.length} on y
  put('#wear',q.wear.map((n,i)=>{const at=i?WEAR_AT[i-1]:0;return`<button data-n="${i}" aria-pressed="${(s.worn[who]||0)===i}" ${S.sparks<at?'disabled':''}>${n}${lock(at)}</button>`}).join(''));
  put('#pow',q.power.map((n,i)=>`<button data-n="${i}" ${S.sparks<POWER_AT[i]?'disabled':''}>${n}${lock(POWER_AT[i])}</button>`).join(''))}
 
-/* ---------- reminders, scrolling, settings ---------- */
-const two=n=>String(n).padStart(2,'0');
+/* ---------- reminders, rules, settings ---------- */
 $$('[data-n][data-o]').forEach(x=>x.onchange=()=>save({[x.dataset.n]:+x.value}));$$('[data-b]').forEach(x=>x.onchange=()=>save({[x.dataset.b]:x.checked}));
 $$('[data-t]').forEach(x=>x.onchange=()=>{if(x.value)save({[x.dataset.t]:x.value.split(':').map(Number)});else forms()});
 /* the pets on the taskbar grow and shrink while you slide */
 let sizeT=0;const resize=n=>{n=Math.max(60,Math.min(200,n));$('#size').value=n;$('#sizeN').textContent=n+'%';S.settings.size=n;clearTimeout(sizeT);sizeT=setTimeout(()=>save({}),60)};
 $('#size').oninput=e=>resize(+e.target.value);$('#less').onclick=()=>resize(S.settings.size-10);$('#more').onclick=()=>resize(S.settings.size+10);
 $('#theme').onclick=e=>{const b=e.target.closest('button');if(b){setTheme(b.dataset.v);save({theme:b.dataset.v})}};
+$('#dyes').onclick=e=>{const b=e.target.closest('button');if(b){setAccent(b.dataset.c);save({accent:b.dataset.c});forms()}};
 $('#sites').onclick=e=>{const b=e.target.closest('button');if(b)save({sites:S.settings.sites.filter(s=>s!==b.dataset.s)})};
 $('#add').onsubmit=e=>{e.preventDefault();const v=$('#site').value.trim();$('#site').value='';if(v&&!S.settings.sites.includes(v.toLowerCase()))save({sites:[...S.settings.sites,v]})};
-function forms(){const s=S.settings,d=S.today;$('#size').value=s.size;$('#sizeN').textContent=s.size+'%';$('#less').disabled=s.size<=60;$('#more').disabled=s.size>=200;$$('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===s.theme));
- $$('[data-n][data-o]').forEach(x=>{const v=s[x.dataset.n],L=[...new Set([...x.dataset.o.split(',').map(Number),v])].sort((a,b)=>a-b);put(x,L.map(n=>`<option value="${n}">${n} ${x.dataset.u}</option>`).join(''));if(document.activeElement!==x||+x.value!==v)x.value=v});
+function forms(){const s=S.settings;$('#size').value=s.size;$('#sizeN').textContent=s.size+'%';$('#less').disabled=s.size<=60;$('#more').disabled=s.size>=200;$$('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===s.theme));$$('#dyes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===s.accent));
+ $$('[data-n][data-o]').forEach(x=>{const v=s[x.dataset.n],L=[...new Set([...x.dataset.o.split(',').map(Number),v])].sort((a,b)=>a-b);put(x,L.map(n=>`<option value="${n}">${n} ${n===1?x.dataset.u.slice(0,-1):x.dataset.u}</option>`).join(''));if(document.activeElement!==x||+x.value!==v)x.value=v});
  $$('[data-b]').forEach(x=>x.checked=s[x.dataset.b]);$$('[data-t]').forEach(x=>{if(document.activeElement!==x)x.value=s[x.dataset.t].map(two).join(':')});
- $('#scToday').textContent=time(d.scroll_secs);$('#scWin').textContent=d.escape?`You closed it ${many(d.escape,'time')} today. Well done.`:'Close it when Scrollu turns up and earn 2 sparks.';
  const k=s.sites.join();if($('#sites').dataset.k!==k){$('#sites').dataset.k=k;$('#sites').replaceChildren(...s.sites.map(n=>{const b=document.createElement('button');b.dataset.s=n;b.textContent=n;b.insertAdjacentHTML('beforeend',icon('x'));b.setAttribute('aria-label','Stop counting '+n);return b}))}}
 
 /* ---------- updates ---------- */
@@ -118,8 +142,9 @@ $('#upB').onclick=async()=>{if(busy)return;busy=true;$('#upB').disabled=true;let
 on('update',u=>{const fresh=u.ready&&u.ready!==up.ready;news(u);if(fresh&&tab!=='settings')toast(`Version ${u.ready} is ready. See Settings.`)});on('progress',n=>{$('#upS').textContent=n<100?`Downloading… ${n}%`:'Installing…'});
 call('update_info').then(u=>u&&news(u));
 
-function show(){const s=S.settings,id=s.pets[0];if(themeNow!==s.theme)setTheme(s.theme);$('#sparks').textContent=S.sparks;$('#meName').textContent=CAST[id].name;photo($('#face'),id,s.worn[id]||0);({today,garden,week,pets,reminders:forms,scrolling:forms,settings:forms})[tab]()}
-function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:['today','pets','garden'].includes(tab)?25:250);now=ms/1000;if(document.hidden)return;if(tab==='today')live.draw(now);if(tab==='pets')model.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
+function show(){const s=S.settings,id=s.pets[0],won=PRIZES.filter(p=>p.at<=S.sparks).length,n=PRIZES[won],from=won?PRIZES[won-1].at:0;if(themeNow!==s.theme)setTheme(s.theme);if(document.documentElement.dataset.accent!==s.accent)setAccent(s.accent||'berry');fEnd=S.focus_left?Date.now()+S.focus_left*1000:0;clock();
+ $('#sparks').textContent=S.sparks;$('#lvl').textContent=n?`Level ${won+1}`:'Top level';$('#nextB').style.width=(n?(S.sparks-from)/(n.at-from)*100:100)+'%';$('#nextN').textContent=n?`${n.at-S.sparks} to ${n.kind==='power'?'a new power':'new clothes'}`:'You have won everything';photo($('#face'),id,s.worn[id]||0);({today,garden,week,pets,scrollu,reminders:forms,settings:forms})[tab]()}
+function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:['today','pets','garden','scrollu'].includes(tab)?25:250);now=ms/1000;if(document.hidden)return;if(tab==='today')live.draw(now);if(tab==='pets')model.draw(now);if(tab==='scrollu')beast.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
 const GOOD={water:'Glass logged. A sunflower grew.',eye:'Eyes rested. A hibiscus opened.',stretch:'Nice stretch. A tulip popped up.',focus:'Focus done. Lavender for you.',escape:'You closed it. Well done.',again:'Nice try. One glass at a time.',rest:'You’re well rested already.','focus-on':'Focus started. The pets will be quiet.','focus-off':'Focus stopped.'};
 on('state',s=>{S=s;show()});on('cheer',c=>{S=c.state;show();const n=S.sparks-c.before;if(GOOD[c.kind])toast(GOOD[c.kind]+(n>0?` +${many(n,'spark')}`:''));if(['water','eye','stretch','focus','escape'].includes(c.kind)){if(tab==='today'){live.brief('party',2.2);const L=CAST[live.id].say[c.kind==='stretch'?'stretched':c.kind];if(L)speak(pick(L))}if(tab==='garden')G3.cheer()}});on('tab',open);
 call('get_state').then(s=>{S=s;open(location.hash.slice(1));requestAnimationFrame(loop)});
