@@ -39,45 +39,44 @@ const PETS={
   const arms=[-1,1].map(s=>{const a=G(g,s*5,9.4,0);B(a,s*.9,-6,0,1.6,6,1.8,'#5b2a8a');B(a,s*.9,-7.2,.3,2.6,1.6,2.6,'#ff3d7f');return a});
   [-1,1].forEach(s=>B(g,s*3.6,16,0,1.8,2,1.8,'#48206e'));return{jaw,arms,pupil:pu}}
 };
-/* ---------- the bee: Abdullah Zafar's bee from Pip, plus a crown ----------
-   Adapted from github.com/AbdullahZafs/pip-pet, MIT License, Copyright (c) 2026 Abdullah Zafar.
-   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
-const rnd=(x,y,s)=>{const n=Math.sin(x*12.9898+y*78.233+s*37.719)*43758.5453;return n-Math.floor(n)};
+/* ---------- little pictures: speckles, pixels and boxes that wear them ---------- */
+/* a steady "random" number from 0 to 1 for a place and a seed */
+const rnd=(x,y,s)=>{let h=Math.imul(Math.round(x*8)+7919,0x27d4eb2d)^Math.imul(Math.round(y*8)+104729,0x165667b1)^Math.imul(Math.round(s*8)+31,0x5bd1e995);h=Math.imul(h^h>>>15,0x2c1b3c6d);h=Math.imul(h^h>>>12,0x297a2d39);return((h^h>>>15)>>>0)/4294967296};
 const dot=(c,x,y,f)=>{c.fillStyle=f;c.fillRect(x,y,1,1)};
 const fillPx=(c,w,h,f)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++)dot(c,x,y,f(x,y))};
 const texs={};
 function tex(key,w,h,draw){if(texs[key])return texs[key];const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return texs[key]=t}
 const speck=(a,b,s)=>(c,w,h)=>fillPx(c,w,h,(x,y)=>rnd(x,y,s)<.22?b:a);
-/* T(parent, centre, size, [colour, speckle], faces, list) ; sides are shaded like Pip's */
-const geoS=new THREE.BoxGeometry(1,1,1);{const a=[];[.9,.82,1.07,.6,1,.76].forEach(l=>{for(let i=0;i<4;i++)a.push(l,l,l)});geoS.setAttribute('color',new THREE.Float32BufferAttribute(a,3))}
+/* T(parent, centre, size, [colour, speckle], faces, list) ; every side has its own shade */
+const geoS=new THREE.BoxGeometry(1,1,1);{const a=[];[.92,.85,1.06,.63,1,.78].forEach(l=>{for(let i=0;i<4;i++)a.push(l,l,l)});geoS.setAttribute('color',new THREE.Float32BufferAttribute(a,3))}
 function S1(g,c,z,m,out){const [w,h,d]=z,W=Math.max(1,Math.round(Math.max(w,d))),H=Math.max(1,Math.round(h)),q=new THREE.MeshBasicMaterial({vertexColors:true,map:tex([m,W,H,'s'].join(),W,H,speck(m[0],m[1],W*7+H))});q.lit=1;out.push(q);const b=new THREE.Mesh(geoS,q);b.scale.set(w,h,d);b.position.set(...c);g.add(b);return b}
-function T(g,c,z,m,ov={},out=[],clear){const [w,h,d]=z,f=[['right',d,h,.9],['left',d,h,.82],['top',w,d,1.07],['bottom',w,d,.6],['front',w,h,1],['back',w,h,.76]];
+function T(g,c,z,m,ov={},out=[],clear){const [w,h,d]=z,f=[['right',d,h,.92],['left',d,h,.85],['top',w,d,1.06],['bottom',w,d,.63],['front',w,h,1],['back',w,h,.78]];
  const ms=f.map(([n,a,b,l],i)=>{const W=Math.max(1,Math.round(a)),H=Math.max(1,Math.round(b)),q=new THREE.MeshBasicMaterial({map:ov[n]||tex([m,W,H,i].join(),W,H,speck(m[0],m[1],W*7+i)),transparent:!!clear,side:clear?THREE.DoubleSide:THREE.FrontSide});q.color.setScalar(l);q.lit=l;out.push(q);return q});
  const b=new THREE.Mesh(geo,ms);b.scale.set(w,h,d);b.position.set(...c);g.add(b);return b}
-function beeFace(m){return tex('bee'+m,10,8,(c)=>{const D='#2b1d2e',PK='#ff8fab',R=6,Lx=2,ey=2,my=5,p=(x,y,f)=>dot(c,x,y,f);
- fillPx(c,10,8,(x,y)=>rnd(x,y,9)<.22?'#ffb627':'#ffc93c');for(let x=0;x<10;x++)if(rnd(x,0,9)<.55)p(x,0,'#6e4632');
- const eye=x=>{p(x,ey,WHT);p(x+1,ey,D);p(x,ey+1,D);p(x+1,ey+1,D)},blush=()=>{p(Lx-1,ey+2,PK);p(R+2,ey+2,PK)},smile=()=>{p(3,my,D);p(6,my,D);p(4,my+1,D);p(5,my+1,D)},WHT='#ffffff',both=f=>[Lx,R].forEach(f),grid=(ox,oy,rows,k)=>rows.forEach((r,y)=>[...r].forEach((q,x)=>k[q]&&p(ox+x,oy+y,k[q])));
- if(m==='happy'){both(eye);blush();smile()}
- if(m==='love'){[Lx-1,R].forEach(x=>grid(x,ey,['X.X','XXX','.X.'],{X:'#ff4f8b'}));blush();smile()}
- if(m==='party'){[Lx-1,R].forEach(x=>{p(x,ey+1,D);p(x+1,ey,D);p(x+2,ey+1,D)});blush();grid(3,my,['XXXX','XTTX','.XX.'],{X:D,T:'#ff6f91'})}
- if(m==='tired'){both(x=>[[0,'#ffb627'],[1,D],[2,'#c9a0dc']].forEach(([y,f])=>{p(x,ey+y,f);p(x+1,ey+y,f)}));p(4,my+1,D);p(5,my+1,D)}
- if(m==='thirsty'){both(eye);blush();grid(4,my,['XX','XX'],{X:D});p(9,1,'#6ec6ff');p(9,2,'#6ec6ff')}
- if(m==='worried'){both(eye);p(Lx,ey+2,'#6ec6ff');p(Lx,ey+3,'#6ec6ff');p(3,my+1,D);p(4,my,D);p(5,my,D);p(6,my+1,D)}
- if(m==='angry'){[[1,1],[2,1],[2,2],[3,2],[2,3],[3,3],[8,1],[7,1],[7,2],[6,2],[6,3],[7,3]].forEach(([x,y])=>p(x,y,D));p(2,3,WHT);p(7,3,WHT);[1,8].forEach(x=>p(x,ey+2,'#ff5a4f'));p(3,my+1,D);p(4,my,D);p(5,my,D);p(6,my+1,D)}
- if(m==='asleep'){both(x=>{p(x,ey+1,D);p(x+1,ey+1,D)});blush();p(4,my,D);p(5,my,D)}})}
-PETS.rani=(root,m,fit=0)=>{const g=G(root),mats=[];g.scale.setScalar(.8);
- const Y=['#ffc93c','#ffb627'],N=['#5b3a29','#6e4632'],A=['#3a2620','#4a3024'],band=i=>(i>=3&&i<=4)||(i>=7&&i<=8);
- const side=f=>tex('side'+f,12,8,(c,w,h)=>fillPx(c,w,h,(x,y)=>(band(f?w-1-x:x)?N:Y)[rnd(x,y,f?3:4)<.22?1:0]));
- const top=tex('beetop',10,12,(c,w,h)=>fillPx(c,w,h,(x,y)=>(band(h-1-y)?N:Y)[rnd(x,y,5)<.22?1:0]));
- T(g,[0,6,0],[10,8,12],Y,{front:beeFace(m),right:side(0),left:side(1),top,bottom:tex('beebot',10,12,speck(N[0],N[1],7))},mats);
- [-1,1].forEach(s=>{T(g,[s*2.5,11.5,4.5],[1,3,1],A,{},mats);T(g,[s*3.5,12.5,4.5],[1,1,1],A,{},mats)});
- T(g,[0,5,-6.75],[1,1,1.5],A,{},mats);[[-2.5,3],[2.5,3],[-2.5,-3],[2.5,-3]].forEach(([x,z])=>T(g,[x,1,z],[1,2,1],N,{},mats));
+/* ---------- RANI: the honeybee queen ---------- */
+const HONEY=['#ffc93c','#ffb627'],COCOA=['#5b3a29','#6e4632'],BARK=['#3a2620','#4a3024'];
+/* one picture per mood, drawn as rows of letters */
+const BEE_INK={b:'#6e4632',k:'#2b1d2e',w:'#ffffff',p:'#ff8fab',h:'#ff4f8b',t:'#ff6f91',s:'#6ec6ff',l:'#c9a0dc',o:'#f0a01c',r:'#ff5a4f'},BEE_TOP='bb.b..b.bb',BEE_FACE={
+ happy:['','..wk..wk..','..kk..kk..','.pp....pp.','...k..k...','....kk....'],
+ love:['','.h.h..h.h.','.hhh..hhh.','..h....h..','.p.k..k.p.','....kk....'],
+ party:['','..k....k..','.k.k..k.k.','.p......p.','...kkkk...','...kttk...','....kk....'],
+ tired:['','..oo..oo..','..kk..kk..','..ll..ll..','','....kk....'],
+ thirsty:['.........s','..wk..wk.s','..kk..kk..','.p......p.','....kk....','....kk....'],
+ worried:['','..wk..wk..','..kk..kk..','..s.......','..s.kk....','...k..k...'],
+ angry:['.kk....kk.','..kk..kk..','..wk..kw..','.r......r.','....kk....','...k..k...'],
+ asleep:['','','..kk..kk..','.pp....pp.','....kk....']};
+const beeFace=m=>tex('rani-'+m,10,8,c=>{speck(...HONEY,41)(c,10,8);[BEE_TOP,...(BEE_FACE[m]||BEE_FACE.happy)].forEach((row,y)=>[...row].forEach((q,x)=>BEE_INK[q]&&dot(c,x,y,BEE_INK[q])))});
+/* honey and cocoa bands; along() says how far from the face a pixel is */
+const BANDS=[[3,4],[7,8]],beeCoat=(key,w,h,along)=>tex('coat-'+key,w,h,c=>fillPx(c,w,h,(x,y)=>{const far=along(x,y);return(BANDS.some(([a,b])=>far>=a&&far<=b)?COCOA:HONEY)[rnd(x,y,w+h*3)<.24?1:0]}));
+PETS.rani=(root,m,fit=0)=>{const g=G(root),mats=[],box=(c,z,q,faces)=>T(g,c,z,q,faces||{},mats);g.scale.setScalar(.8);
+ box([0,6,0],[10,8,12],HONEY,{front:beeFace(m),right:beeCoat('r',12,8,x=>x),left:beeCoat('l',12,8,x=>11-x),top:beeCoat('t',10,12,(x,y)=>11-y),bottom:tex('beebelly',10,12,speck(...COCOA,43))});
+ for(const side of [-1,1]){box([side*2.5,11.5,4.5],[1,3,1],BARK);box([side*3.5,12.5,4.5],[1,1,1],BARK);for(const z of [-3,3])box([side*2.5,1,z],[1,2,1],COCOA)}
+ box([0,5,-6.75],[1,1,1.5],BARK);
  /* heart-lace wings: white frame, see-through panes, a heart in the middle, and a small wing behind */
  const lace=(key,rows)=>tex(key,rows[0].length,rows.length,c=>rows.forEach((r,y)=>[...r].forEach((q,x)=>{if(q!=='.')dot(c,x,y,q==='p'?'rgba(255,255,255,.38)':q==='h'?((x+y)%3?'#ffc4d8':'#ffb0ca'):(x*3+y*5)%7<2?'#e4e9fb':'#ffffff')})));
  const big=lace('wingbig',['...WWWWW...','.WWpppppWW.','WpphhphhppW','WphhhhhhhpW','WphhhhhhhpW','WpphhhhhppW','.WpphhhppW.','..WpphppW..','...WWWWW...']),small=lace('wingsmall',['.WWWWW.','WphphpW','WphhhpW','WpphppW','.WWWWW.']),none=tex('none',1,1,()=>{});
  const wings=[-1,1].map(s=>{const w=G(g,s*2.4,10.3,-.6);w.rotation.y=s*.32;w.rotation.x=.55;[[big,4.6,0,0,9,7.4],[small,3,-.5,-4.6,5.6,4]].forEach(([t,x,y,z,a,b])=>T(w,[s*x,y+.2,z],[a,.3,b],['#ffffff','#ffffff'],{top:t,bottom:t,left:none,right:none,front:none,back:none},mats,true));return w});
- /* the only new part: a crown */
+ /* and a crown */
  const C=['#ffd84a','#ffc21f'];if(fit!==1&&fit!==2){T(g,[0,10.6,1.2],[5,1.2,4],C,{},mats);[[-2,3],[0,3.6],[2,3]].forEach(([x,h])=>[-.3,2.7].forEach(z=>T(g,[x,10+h/2,z],[1,h,1],C,{},mats)));T(g,[0,10.7,3.3],[1,1,.4],['#ff4f8b','#ff4f8b'],{},mats)}
  if(fit)FITS.rani[fit]((c,z,q)=>T(g,c,z,q,{},mats));
  return{wings,mats}};

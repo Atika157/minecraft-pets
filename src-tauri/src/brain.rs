@@ -40,6 +40,7 @@ pub struct Settings {
     pub ground: bool,
     pub tricks: bool,
     pub autostart: bool,
+    pub updates: bool, // look for a new version once a day
     pub water_min: u64,
     pub water_goal: u32,
     pub eye_min: u64,
@@ -51,6 +52,8 @@ pub struct Settings {
     pub scroll_on: bool,
     pub angry_min: u64,
     pub sites: Vec<String>,
+    /// where a flower was moved to: "water3" -> x, z
+    pub garden: BTreeMap<String, (f32, f32)>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -62,6 +65,7 @@ impl Default for Settings {
             ground: false,
             tricks: true,
             autostart: false,
+            updates: true,
             water_min: 60,
             water_goal: 8,
             eye_min: 20,
@@ -73,6 +77,7 @@ impl Default for Settings {
             scroll_on: true,
             angry_min: 7,
             sites: default_sites(),
+            garden: BTreeMap::new(),
         }
     }
 }
@@ -101,6 +106,10 @@ impl Settings {
         }
         self.sites = self.sites.iter().map(|s| crate::sites::tidy(s)).filter(|s| !s.is_empty()).collect();
         self.sites.dedup();
+        self.garden.retain(|k, p| k.len() < 12 && p.0.abs() <= 40.0 && p.1.abs() <= 40.0);
+        while self.garden.len() > 80 {
+            self.garden.pop_last();
+        }
     }
 }
 
@@ -115,6 +124,8 @@ pub struct Day {
     pub escape: u32,
     pub screen_secs: u64,
     pub scroll_secs: u64,
+    /// when each good habit happened; only kept for today
+    pub events: Vec<(i64, String)>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -261,7 +272,8 @@ impl Brain {
         if self.saved.today.date == c.date {
             return;
         }
-        let old = std::mem::take(&mut self.saved.today);
+        let mut old = std::mem::take(&mut self.saved.today);
+        old.events.clear();
         if !old.date.is_empty() {
             self.saved.history.push(old);
             let n = self.saved.history.len();
@@ -284,6 +296,9 @@ impl Brain {
         *n += 1;
         if *n <= limit {
             self.saved.sparks += worth;
+        }
+        if t.events.len() < 100 {
+            t.events.push((self.last, kind.into()));
         }
         self.dirty = true;
         kind
@@ -595,6 +610,26 @@ mod tests {
         assert_eq!(l.b.saved.history.last().unwrap().water, 1);
         assert_eq!(l.b.saved.today.water, 0);
         assert_eq!(l.b.saved.sparks, 1, "sparks are kept");
+    }
+    #[test]
+    fn habits_remember_their_time_until_midnight() {
+        let mut l = Life::at(12, 0);
+        l.live(60, work());
+        l.b.drink(&l.c);
+        assert_eq!(l.b.saved.today.events, [(l.b.last, "water".to_string())]);
+        l.c.date = "2099-01-01".into();
+        l.b.new_day(&l.c);
+        assert!(l.b.saved.today.events.is_empty() && l.b.saved.history.last().unwrap().events.is_empty());
+    }
+    #[test]
+    fn moved_flowers_stay_put_but_nonsense_does_not() {
+        let mut l = Life::at(12, 0);
+        let mut s = l.b.saved.settings.clone();
+        s.garden.insert("water1".into(), (4.5, -3.0));
+        s.garden.insert("eye1".into(), (f32::NAN, 0.0));
+        s.garden.insert("eye2".into(), (900.0, 0.0));
+        l.b.change(&l.c, s);
+        assert_eq!(l.b.saved.settings.garden.into_iter().collect::<Vec<_>>(), [("water1".to_string(), (4.5, -3.0))]);
     }
     #[test]
     fn clothes_need_their_sparks() {

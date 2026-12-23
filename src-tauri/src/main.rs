@@ -7,7 +7,8 @@
 //
 // "strip" is see-through and covers the screen above the taskbar. Clicks fall straight
 // through it except while the mouse is on a pet. "room" is the one normal window.
-// Everything is saved in minecraft_pets.json on this computer. Nothing is ever sent anywhere.
+// Everything is saved in minecraft_pets.json on this computer. The only thing
+// that goes online is the look for a new version on GitHub (updates, below).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -28,6 +29,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_updater::UpdaterExt;
 
 const WATER_KEYS: &str = "Ctrl+Alt+D";
 
@@ -37,6 +39,8 @@ struct Shared {
     hits: Mutex<Vec<[f64; 4]>>,
     held: AtomicBool,
     put_away: AtomicBool,
+    /// a newer version that is waiting, if we know of one
+    newer: Mutex<Option<String>>,
 }
 fn shared(app: &AppHandle) -> &Shared {
     app.state::<Shared>().inner()
@@ -106,6 +110,17 @@ fn settings(app: AppHandle, new: Settings) {
     }
     tell(&app);
 }
+/// Quiet for so many minutes; 1440 is until tomorrow, 0 turns reminders back on.
+#[tauri::command]
+fn hush(app: AppHandle, minutes: i64) {
+    {
+        let mut b = brain(&app);
+        b.hush(&Clock::real(), minutes.clamp(0, 1440));
+        b.save();
+    }
+    tell(&app);
+    fresh_menu(&app);
+}
 /// "play" and "look" are only acted out on the strip.
 #[tauri::command]
 fn play(app: AppHandle, what: String) {
@@ -150,11 +165,69 @@ fn show_room(app: &AppHandle, tab: Option<String>) {
     let url = format!("room.html#{}", tab.unwrap_or_else(|| "today".into()));
     let _ = WebviewWindowBuilder::new(app, "room", WebviewUrl::App(url.into()))
         .title("minecraft_pets")
-        .inner_size(900.0, 680.0)
+        .inner_size(1040.0, 760.0)
         .min_inner_size(720.0, 540.0)
         .center()
         .theme(theme(app))
         .build();
+}
+
+// ---------- updates: from GitHub, and only if they carry our signature ----------
+
+#[derive(serde::Serialize, Clone)]
+struct News {
+    now: String,
+    ready: Option<String>,
+}
+#[tauri::command]
+fn update_info(app: AppHandle) -> News {
+    let ready = shared(&app).newer.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    News { now: app.package_info().version.to_string(), ready }
+}
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<News, String> {
+    let found = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    *shared(&app).newer.lock().unwrap_or_else(|e| e.into_inner()) = found.map(|u| u.version);
+    let news = update_info(app.clone());
+    let _ = app.emit("update", news.clone());
+    fresh_menu(&app);
+    Ok(news)
+}
+/// Downloads and starts the installer, which closes this app and opens the new one.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let a = app.clone();
+    let updater = app.updater_builder().on_before_exit(move || brain(&a).save()).build().map_err(|e| e.to_string())?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else { return Err("nothing newer".into()) };
+    let (mut got, mut told) = (0u64, 0u64);
+    update
+        .download_and_install(
+            |n, all| {
+                got += n as u64;
+                let part = all.map_or(0, |all| got * 100 / all.max(1)).min(100);
+                if part != told {
+                    told = part;
+                    let _ = app.emit("progress", part);
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())
+}
+/// Looks soon after starting and then once a day, unless that is switched off.
+fn look_for_updates(app: AppHandle) {
+    thread::sleep(Duration::from_secs(20));
+    let mut hours = 0u32;
+    loop {
+        if brain(&app).saved.settings.updates {
+            if hours == 0 && tauri::async_runtime::block_on(check_update(app.clone())).is_ok() {
+                hours = 24;
+            }
+            hours = hours.saturating_sub(1);
+        }
+        thread::sleep(Duration::from_secs(3600));
+    }
 }
 
 // ---------- the menu, on the tray icon and on a right-click ----------
@@ -180,7 +253,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("hush:0", "Turn reminders back on", s.quiet)?,
     ])?;
     let away = shared(app).put_away.load(Ordering::Relaxed);
-    Menu::with_items(app, &[
+    let m = Menu::with_items(app, &[
         &MenuItem::with_id(app, "water", "I drank water", true, Some(WATER_KEYS))?,
         &item("look", "Rest my eyes (20 seconds)", !away)?,
         &item("stretch", "I stretched", true)?,
@@ -192,7 +265,12 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("room", "Open minecraft_pets", true)?,
         &item("away", if away { "Bring the pets back" } else { "Hide the pets" }, true)?,
         &item("quit", "Quit", true)?,
-    ])
+    ])?;
+    let newer = shared(app).newer.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(v) = newer {
+        m.prepend_items(&[&item("update", &format!("Update to version {v}"), true)?, &line()?])?;
+    }
+    Ok(m)
 }
 fn fresh_menu(app: &AppHandle) {
     if let (Some(t), Ok(m)) = (app.tray_by_id("minecraft_pets"), menu(app)) {
@@ -204,6 +282,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         "water" | "stretch" | "focus" => deed(app.clone(), id.into()),
         "look" => play(app.clone(), "look".into()),
         "room" => show_room(app, None),
+        "update" => show_room(app, Some("settings".into())),
         "away" => {
             shared(app).put_away.fetch_xor(true, Ordering::Relaxed);
             show_strip(app);
@@ -216,12 +295,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             if let Some(what) = id.strip_prefix("play:") {
                 play(app.clone(), what.into());
             } else if let Some(n) = id.strip_prefix("hush:") {
-                {
-                    let mut b = brain(app);
-                    b.hush(&Clock::real(), n.parse().unwrap_or(0));
-                    b.save();
-                }
-                tell(app);
+                hush(app.clone(), n.parse().unwrap_or(0));
             }
         }
     }
@@ -336,6 +410,7 @@ fn main() {
     tauri::Builder::default()
         // opening minecraft_pets twice just opens the room of the one already running
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_room(app, None)))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -346,7 +421,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![get_state, deed, settings, play, hits, open_menu, open_room])
+        .invoke_handler(tauri::generate_handler![get_state, deed, settings, hush, play, hits, open_menu, open_room, update_info, check_update, install_update])
         .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
         .setup(|app| {
             let h = app.handle().clone();
@@ -355,7 +430,7 @@ fn main() {
             let first = !path.exists();
             let mut b = Brain::load(path, &Clock::real());
             b.save();
-            app.manage(Shared { brain: Mutex::new(b), hits: Mutex::default(), held: AtomicBool::new(false), put_away: AtomicBool::new(false) });
+            app.manage(Shared { brain: Mutex::new(b), hits: Mutex::default(), held: AtomicBool::new(false), put_away: AtomicBool::new(false), newer: Mutex::default() });
             debug_assert_eq!(PETS.len(), 5);
             // if another app already owns the keys, minecraft_pets simply goes without them
             let _ = app.global_shortcut().register(WATER_KEYS);
@@ -374,6 +449,8 @@ fn main() {
             }
             let m = h.clone();
             thread::spawn(move || follow_mouse(m));
+            let u = h.clone();
+            thread::spawn(move || look_for_updates(u));
             thread::spawn(move || heartbeat(h));
             Ok(())
         })

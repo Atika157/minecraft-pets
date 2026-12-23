@@ -46,6 +46,7 @@ function startRest(){if(!mob.length)return;rest=now+20.9;lookT=now+19;asking='re
 function placeBubble(){if(bub.hidden)return;if(now>until&&asking!=='rest'||!mob.includes(who)&&who!==villain)return hush();
  const w=bub.offsetWidth,h=bub.offsetHeight,x=sx(who.x),l=lim(x-w/2,6,innerWidth-w-6),top=who.id==='rani'?18:who.id==='malai'?20:23;
  bub.style.transform=`translate(${Math.round(l)}px,${Math.round(Math.max(4,sy(who.y+who.fly+top)-h-6))}px)`;bub.style.setProperty('--tip',lim(x-l,18,w-18)+'px')}
+const hearts=p=>{const k=S.settings.size/100;heartsAt(document.body,sx(p.x+10),sy(p.y+p.fly+(p.id==='rani'?10:13)),k)};
 function chatter(){if(rest){const n=Math.ceil(rest-now);if(n<=0){rest=0;hush();call('deed',{kind:'eye'})}else if(who)$('#words').textContent='Look far away. '+n;return}
  if(!S||!mob.length||held)return;const r=S.reason;
  if(r==='angry'||r==='worried'){if(now>nextAsk){nextAsk=now+(r==='angry'?9:45);talk(pick(mob),r,6)}}
@@ -135,7 +136,7 @@ addEventListener('pointermove',e=>{const q=at(e);mouse=q;if(!held)return;if(!dow
 function drop(){if(!held)return;const p=held,d=down;held=down=null;document.body.classList.remove('held');
  if(d.moved){const old=performance.now()-d.t>120;p.vx=old?0:lim(p.vx,-110,110);p.vy=old?0:lim(p.vy,-110,130);p.to=p.x;if(!d.ball)setTimeout(()=>feel(p),900)}
  else if(!d.ball){p.vx=p.vy=0;if(p.y<9&&p.id!=='rani')p.y=0;else if(p.id==='rani'){p.fly=p.y;p.y=0}
-  if(p.napping)wake(p);else if(calm()){brief(p,'love',2.6);if(!asking)talk(p,'love',2.6)}else if(S.reason==='angry')talk(p,'angry',4)}
+  if(p.napping)wake(p);else if(calm()){brief(p,'love',2.6);hearts(p);if(!asking)talk(p,'love',2.6)}else if(S.reason==='angry')talk(p,'angry',4)}
  tellHits()}
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 addEventListener('contextmenu',e=>{e.preventDefault();drop();call('open_menu')});

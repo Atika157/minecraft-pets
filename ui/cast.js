@@ -24,3 +24,7 @@ malai:{name:'Malai',is:'the picnic rabbit',sky:'linear-gradient(#bfe3ff,#e6f3ff 
 const IDS=Object.keys(CAST),POWER_AT=[10,30,70,150,300],WEAR_AT=[20,50,110,220,260];
 /* every prize in the order it is won, the same for everybody */
 const PRIZES=[...POWER_AT.map((at,i)=>({at,i,kind:'power'})),...WEAR_AT.map((at,i)=>({at,i:i+1,kind:'wear'}))].sort((a,b)=>a.at-b.at);
+/* three tiny hearts drift up from a spot inside a box; k is how big the pet is */
+const HEART='<svg viewBox="0 0 7 6" shape-rendering="crispEdges"><path fill="#ff7fa8" d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"/><path fill="#ffc4d6" d="M1 1h1v1H1z"/></svg>';
+function heartsAt(box,x,y,k=1){[[0,2,0],[12,1.5,.28],[2,1.5,.56]].forEach(([dx,px,wait],i)=>{const h=document.createElement('i'),w=Math.round(Math.max(1,px*k)*7);h.className='heart';h.innerHTML=HEART;
+ h.style.cssText=`left:${Math.round(x+dx*k-w/2)}px;top:${Math.round(y)}px;width:${w}px;animation-delay:${wait}s;--dx:${(i%2?7:-4)*k}px;--up:${-34*k}px`;h.onanimationend=()=>h.remove();box.append(h)})}
