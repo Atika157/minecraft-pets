@@ -6,6 +6,7 @@ Five blocky pets who live on your taskbar and look after you: Toffee the cat, Ra
 - When you scroll too long, Scrollu turns up. After 7 minutes the pets get angry. Close the site and they chase Scrollu away.
 - Good habits earn sparks. Sparks open clothes and powers. Every glass and eye break grows a flower in the garden.
 - They hide while anything is full screen.
+- Make them bigger or smaller, and pick a light or dark theme, in Settings.
 - Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` logs a glass from anywhere.
 
 Everything is saved in one file on your computer. Mitti never goes online.

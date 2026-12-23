@@ -252,16 +252,23 @@ fn place_strip(app: &AppHandle) {
 /// Clicks fall through the strip, except while the mouse is on a pet or holding one.
 fn follow_mouse(app: AppHandle) {
     let (mut solid, mut last, mut n) = (None, (0, 0), 0u32);
+    let mut place = None; // where the strip is; looked up twice a second, not every time
     loop {
         thread::sleep(Duration::from_millis(33));
         n = n.wrapping_add(1);
-        let Some(w) = app.get_webview_window("strip") else { return };
-        if !w.is_visible().unwrap_or(false) {
-            thread::sleep(Duration::from_millis(400));
-            continue;
+        if place.is_none() || n % 15 == 0 {
+            let Some(w) = app.get_webview_window("strip") else { return };
+            if !w.is_visible().unwrap_or(false) {
+                thread::sleep(Duration::from_millis(400));
+                continue;
+            }
+            place = match (w.outer_position(), w.scale_factor()) {
+                (Ok(p), Ok(k)) => Some((w, p, k)),
+                _ => None,
+            };
         }
-        let (Some(m), Ok(p), Ok(k)) = (watch::mouse(), w.outer_position(), w.scale_factor()) else { continue };
-        let (x, y) = (f64::from(m.0 - p.x) / k, f64::from(m.1 - p.y) / k);
+        let (Some(m), Some((w, p, k))) = (watch::mouse(), &place) else { continue };
+        let (x, y) = (f64::from(m.0 - p.x) / *k, f64::from(m.1 - p.y) / *k);
         let s = shared(&app);
         let on = s.held.load(Ordering::Relaxed) || s.hits.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|r| x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3]);
         if solid != Some(on) && w.set_ignore_cursor_events(!on).is_ok() {

@@ -69,7 +69,7 @@ function setts(){const s=S.settings;$('#size').value=s.size;$('#sizeN').textCont
  const k=s.sites.join();if($('#sites').dataset.k!==k){$('#sites').dataset.k=k;$('#sites').replaceChildren(...s.sites.map(n=>{const b=document.createElement('button');b.dataset.s=n;b.textContent=n+' ×';b.setAttribute('aria-label','Stop counting '+n);return b}))}}
 
 function show(){if(themeNow!==S.settings.theme)setTheme(S.settings.theme);$('#sparks').textContent=S.sparks;({today,garden,pets,settings:setts})[tab]()}
-let last=0;function loop(ms){requestAnimationFrame(loop);if(ms-last<30||document.hidden)return;last=ms;now=ms/1000;if(tab==='today')live.draw(now);if(tab==='pets')model.draw(now)}
+let last=0;function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:tab==='today'||tab==='pets'?25:200);last=ms;now=ms/1000;if(tab==='today')live.draw(now);if(tab==='pets')model.draw(now)}
 on('state',s=>{S=s;show()});on('cheer',c=>{S=c.state;show();if(tab==='today'&&live.p&&!live.p.pw&&['water','eye','stretch','focus','escape'].includes(c.kind)){const p=live.p;p.set('party');setTimeout(()=>p.set(p.home),2200)}});on('tab',open);
 addEventListener('resize',()=>{if(S&&tab==='garden')garden()});
 call('get_state').then(s=>{S=s;open(location.hash.slice(1));requestAnimationFrame(loop)});

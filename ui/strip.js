@@ -141,7 +141,8 @@ addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 addEventListener('contextmenu',e=>{e.preventDefault();drop();call('open_menu')});
 
 /* 30 pictures a second while something happens, fewer when it is calm, none while hidden */
-let last=0,gap=33;function loop(ms){requestAnimationFrame(loop);if(!seen||!S||ms-last<gap-3)return;const dt=Math.min(.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?33:MOOD[S.reason]==='asleep'?120:66;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
+let last=0,gap=33;const next=()=>setTimeout(()=>requestAnimationFrame(loop),seen?Math.max(0,gap-8):500);
+function loop(ms){next();if(!seen||!S)return;const dt=Math.min(gap>40?.15:.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?33:MOOD[S.reason]==='asleep'?120:66;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
 on('state',state);on('cheer',cheer);on('play',w=>{const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
 on('mouse',([x,y])=>{if(!held)mouse={x:(x-innerWidth/2)/unit,y:0}});on('seen',v=>{seen=v;if(v)sent=''});
 addEventListener('resize',()=>{if(S)resettle()});
