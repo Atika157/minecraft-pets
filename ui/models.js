@@ -470,7 +470,15 @@ const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function scene(){const s=new THREE.Scene();s.amb=new THREE.AmbientLight('#ffffff',.66);s.add(s.amb);s.sun=new THREE.DirectionalLight('#fff3dc',.52);s.sun.position.set(-7,12,14);s.add(s.sun);return s}
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,400);
-function paint(c,s,H,mid,pos){const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;H=Math.max(H,H*.9*h/w);const d=Math.min(devicePixelRatio||1,2);
- const pw=Math.round(w*d),ph=Math.round(h*d);if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph}
- R.setSize(pw,ph,false);cam.left=-H*w/h/2;cam.right=H*w/h/2;cam.top=H/2;cam.bottom=-H/2;cam.position.set(...pos);cam.lookAt(0,mid,0);cam.updateProjectionMatrix();
- R.render(s,cam);const x=c.getContext('2d');x.clearRect(0,0,pw,ph);x.drawImage(R.domElement,0,0)}
+/* Pictures asked for inside batch() share one big drawing and are then cut out of it.
+   Changing the size of the 3D canvas is the slow part, so it only ever grows here. */
+let queue=null;
+function paint(...a){if(queue)queue.push(a);else paintAll([a])}
+function batch(f){queue=[];try{f()}finally{const q=queue;queue=null;paintAll(q)}}
+function paintAll(list){const d=Math.min(devicePixelRatio||1,2),L=[];let x=0,y=0,row=0,wide=0;
+ list.forEach(([c,s,H,mid,pos])=>{const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;const pw=Math.round(w*d),ph=Math.round(h*d);if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph}
+  if(x&&x+pw>1400){x=0;y+=row;row=0}L.push({c,s,H:Math.max(H,H*.9*h/w),mid,pos,a:w/h,pw,ph,x,y});x+=pw;row=Math.max(row,ph);wide=Math.max(wide,x)});
+ if(!L.length)return;const e=R.domElement,tall=y+row;if(e.width<wide||e.height<tall)R.setSize(Math.max(e.width,wide),Math.max(e.height,tall),false);
+ R.setScissorTest(true);L.forEach(o=>{const v=e.height-o.y-o.ph;R.setViewport(o.x,v,o.pw,o.ph);R.setScissor(o.x,v,o.pw,o.ph);
+  cam.left=-o.H*o.a/2;cam.right=o.H*o.a/2;cam.top=o.H/2;cam.bottom=-o.H/2;cam.position.set(...o.pos);cam.lookAt(0,o.mid,0);cam.updateProjectionMatrix();R.render(o.s,cam)});R.setScissorTest(false);
+ L.forEach(o=>{const g=o.c.getContext('2d');g.clearRect(0,0,o.pw,o.ph);g.drawImage(e,o.x,o.y,o.pw,o.ph,0,0,o.pw,o.ph)})}

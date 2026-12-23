@@ -26,10 +26,18 @@ function stand(c,H=29,mid=11){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',s
 const live=stand($('#live'),34,13.5),model=stand($('#model'));
 function photo(c,id,fit){const k=id+fit;if(c.k===k||!c.clientWidth)return;c.k=k;const sc=scene(),p=make(sc,id);p.fit=fit;p.set('happy');p.seed=0;pose(p,0,false);paint(c,sc,28,10.5,[13,18,34])}
 
-/* what an outfit or a power looks like; each picture is drawn once and kept */
-const SHOTS={};
-function shot(id,fit,pow=-1){const k=`${id} ${fit} ${pow}`;if(SHOTS[k])return SHOTS[k];const c=document.createElement('canvas'),sc=scene(),p=make(sc,id);Object.defineProperties(c,{clientWidth:{value:140},clientHeight:{value:104}});p.fit=fit;p.set('happy');p.seed=0;let t=0;
- if(pow>=0){power(p,pow,0);t=LONG[pow]*(pow?.45:id==='panda'?.17:.45)}pose(p,t,false);paint(c,sc,...(pow===4?[38,13]:pow===3?[32,10]:pow>0?[27,10]:pow===0?[27,11]:id==='rani'?[19,8.5]:id==='malai'?[21,9]:[23,10]),[13,18,34]);return SHOTS[k]=c.toDataURL()}
+/* the little 3D model on every outfit and power card. Outfits turn, powers play again and again.
+   Point at a card and it spins all the way round. Models are kept, so going back to a pet is quick. */
+const MINI={};let turnN=0;
+function mini(id,fit,pow){const k=`${id} ${fit} ${pow}`;if(MINI[k])return MINI[k];const s=scene(),p=make(s,id);p.fit=fit;p.home='happy';p.set('happy');p.seed=0;return MINI[k]={s,p,spin:0,from:0,view:pow===4?[38,13]:pow===3?[32,10]:pow>0?[27,10]:pow===0?[27,11]:id==='rani'?[19,8.5]:id==='malai'?[21,9]:[23,10]}}
+function minis(t){turnN++;$$('.grid canvas').forEach((c,i)=>{if(c.done&&(still||(i+turnN)%2))return;const r=c.getBoundingClientRect();if(c.done&&(r.bottom<0||r.top>innerHeight))return;
+ const pow=+c.dataset.pow,m=mini(who,+c.dataset.fit,pow),p=m.p,dt=Math.min(.1,t-(m.t||t));m.t=t;c.done=true;
+ if(still){if(pow>=0&&!p.pw)power(p,pow,0);pose(p,pow<0?.4:LONG[pow]*(pow||who!=='panda'?.45:.17),false)}
+ else{if(pow>=0&&!p.pw&&t>m.from){power(p,pow,t);m.from=t+LONG[pow]+1.4}
+  /* a hovered card keeps turning, then finds its way back to the front */
+  if(c.parentNode.matches(':hover,:focus-visible'))m.spin+=dt*2.6;else m.spin+=(Math.round(m.spin/6.2832)*6.2832-m.spin)*Math.min(1,dt*5);
+  p.g.rotation.y=m.spin+Math.sin(t*.9+i*.5)*(pow<0?.6:.2);pose(p,t,false)}
+ paint(c,m.s,...m.view,[13,18,34])})}
 
 /* ---------- today ---------- */
 const FEEL={happy:['escape','All good','Everything’s on track','Everyone is happy.'],away:['faint','Napping','See you soon','Move the mouse and they wake up.'],bed:['focus','Bedtime','Time for bed','They are asleep. You should be too.'],thirsty:['water','Thirsty','Time for some water',''],tired:['eye','Tired eyes','Rest your eyes','Look at something far away for 20 seconds.'],stretch:['stretch','Stiff','Time to stretch','Stand up and reach for the ceiling.'],worried:['stretch','Scrolling','Scrollu is here','Close the site now and earn 2 sparks.'],angry:['pink','Angry','That’s enough scrolling','']};
@@ -119,11 +127,11 @@ $('#cast').onclick=e=>{const b=e.target.closest('button');if(b){who=b.dataset.id
 $('#out').onchange=e=>{let L=S.settings.pets.filter(p=>p!==who);if(e.target.checked)L=IDS.filter(p=>L.includes(p)||p===who);if(!L.length){e.target.checked=true;return toast('Somebody has to stay.')}save({pets:L});pets()};
 $('#wear').onclick=e=>{const b=e.target.closest('button');if(!b)return;const w={...S.settings.worn};if(+b.dataset.n)w[who]=+b.dataset.n;else delete w[who];save({worn:w});show()};
 $('#pow').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!model.p.pw)power(model.p,+b.dataset.n,now);if(S.settings.pets.includes(who))call('play',{what:`power:${who}.${b.dataset.n}`})};
-function pets(){const s=S.settings;$('#outN').textContent=`${s.pets.length} on your screen`;$$('#cast button').forEach(b=>{const id=b.dataset.id,o=s.pets.includes(id);b.setAttribute('aria-pressed',id===who);b.classList.toggle('off',!o);b.lastChild.textContent=o?'Out':'At home';photo(b.firstChild,id,s.worn[id]||0)});
+function pets(){const s=S.settings;$$('.grid canvas').forEach(c=>c.done=false);$('#outN').textContent=`${s.pets.length} on your screen`;$$('#cast button').forEach(b=>{const id=b.dataset.id,o=s.pets.includes(id);b.setAttribute('aria-pressed',id===who);b.classList.toggle('off',!o);b.lastChild.textContent=o?'Out':'At home';photo(b.firstChild,id,s.worn[id]||0)});
  const q=CAST[who];$('#pn').textContent=q.name;$('#pi').textContent=q.is;$('#out').checked=s.pets.includes(who);model.set(who,s.worn[who]||0,'happy');
  const lock=at=>S.sparks>=at?'':`<small>${icon('lock')}${at} sparks</small>`;
- put('#wear',q.wear.map((n,i)=>{const at=i?WEAR_AT[i-1]:0;return`<button data-n="${i}" aria-pressed="${(s.worn[who]||0)===i}" ${S.sparks<at?'disabled':''}><img src="${shot(who,i)}" alt=""><b>${n}</b>${lock(at)}</button>`}).join(''));
- put('#pow',q.power.map((n,i)=>`<button data-n="${i}" ${S.sparks<POWER_AT[i]?'disabled':''}><img src="${shot(who,s.worn[who]||0,i)}" alt=""><b>${n}</b>${lock(POWER_AT[i])}</button>`).join(''))}
+ put('#wear',q.wear.map((n,i)=>{const at=i?WEAR_AT[i-1]:0;return`<button data-n="${i}" aria-pressed="${(s.worn[who]||0)===i}" ${S.sparks<at?'disabled':''}><canvas data-fit="${i}" data-pow="-1" aria-hidden="true"></canvas><b>${n}</b>${lock(at)}</button>`}).join(''));
+ put('#pow',q.power.map((n,i)=>`<button data-n="${i}" ${S.sparks<POWER_AT[i]?'disabled':''}><canvas data-fit="${s.worn[who]||0}" data-pow="${i}" aria-hidden="true"></canvas><b>${n}</b>${lock(POWER_AT[i])}</button>`).join(''))}
 
 /* ---------- reminders, rules, settings ---------- */
 $$('[data-n][data-o]').forEach(x=>x.onchange=()=>save({[x.dataset.n]:+x.value}));$$('[data-b]').forEach(x=>x.onchange=()=>save({[x.dataset.b]:x.checked}));
@@ -152,7 +160,7 @@ call('update_info').then(u=>u&&news(u));
 
 function show(){const s=S.settings,id=s.pets[0],won=PRIZES.filter(p=>p.at<=S.sparks).length,n=PRIZES[won],from=won?PRIZES[won-1].at:0;if(themeNow!==s.theme)setTheme(s.theme);if(document.documentElement.dataset.accent!==s.accent)setAccent(s.accent||'berry');fEnd=S.focus_left?Date.now()+S.focus_left*1000:0;clock();
  $('#sparks').textContent=S.sparks;$('#lvl').textContent=n?`Level ${won+1}`:'Top level';$('#nextB').style.width=(n?(S.sparks-from)/(n.at-from)*100:100)+'%';$('#nextN').textContent=n?`${n.at-S.sparks} to ${n.kind==='power'?'a new power':'new clothes'}`:'You have won everything';photo($('#face'),id,s.worn[id]||0);({today,garden,week,pets,scrollu,reminders:forms,settings:forms})[tab]()}
-function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:['today','pets','garden','scrollu'].includes(tab)?25:250);now=ms/1000;if(document.hidden)return;if(tab==='today')live.draw(now);if(tab==='pets')model.draw(now);if(tab==='scrollu')beast.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
+function loop(ms){setTimeout(()=>requestAnimationFrame(loop),document.hidden?500:['today','pets','garden','scrollu'].includes(tab)?25:250);now=ms/1000;if(document.hidden)return;if(tab==='today')live.draw(now);if(tab==='pets')batch(()=>{model.draw(now);minis(now)});if(tab==='scrollu')beast.draw(now);if(tab==='garden'&&G3)G3.frame(now)}
 const GOOD={water:'Glass logged. A sunflower grew.',eye:'Eyes rested. A hibiscus opened.',stretch:'Nice stretch. A tulip popped up.',focus:'Focus done. Lavender for you.',escape:'You closed it. Well done.',again:'Nice try. One glass at a time.',rest:'You’re well rested already.','focus-on':'Focus started. The pets will be quiet.','focus-off':'Focus stopped.'};
 on('state',s=>{S=s;show()});on('cheer',c=>{S=c.state;show();const n=S.sparks-c.before;if(GOOD[c.kind])toast(GOOD[c.kind]+(n>0?` +${many(n,'spark')}`:''));if(['water','eye','stretch','focus','escape'].includes(c.kind)){if(tab==='today'){live.brief('party',2.2);const L=CAST[live.id].say[c.kind==='stretch'?'stretched':c.kind];if(L)speak(pick(L))}if(tab==='garden')G3.cheer()}});on('tab',open);
 call('get_state').then(s=>{S=s;open(location.hash.slice(1));requestAnimationFrame(loop)});
