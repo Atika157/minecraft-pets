@@ -41,6 +41,7 @@ pub struct Settings {
     pub accent: String, // berry, plum, rose, sage
     pub ground: bool,
     pub tricks: bool,
+    pub sticky: bool, // they stay where you put them, and sit still
     pub comments: bool, // may they say something about what you open?
     pub autostart: bool,
     pub updates: bool, // look for a new version once a day
@@ -70,6 +71,7 @@ impl Default for Settings {
             accent: "berry".into(),
             ground: false,
             tricks: true,
+            sticky: false,
             comments: true,
             autostart: false,
             updates: true,
@@ -153,6 +155,8 @@ pub struct Saved {
     pub last_water: i64,
     pub last_glass: i64,
     pub quiet_until: i64,
+    /// where each pet was put, from -0.5 (left edge of the screen) to 0.5
+    pub spots: BTreeMap<String, f32>,
 }
 
 #[derive(Serialize, Clone)]
@@ -174,6 +178,7 @@ pub struct Snapshot {
     pub eye_left: u64, // minutes until the next eye break and stretch
     pub stretch_left: u64,
     pub settings: Settings,
+    pub spots: BTreeMap<String, f32>,
     pub today: Day,
     pub history: Vec<Day>,
     pub sparks: u32,
@@ -282,6 +287,7 @@ impl Brain {
             eye_left: (self.saved.settings.eye_min * 60).saturating_sub(self.screen).div_ceil(60),
             stretch_left: (self.saved.settings.stretch_min * 60).saturating_sub(self.sitting).div_ceil(60),
             settings: self.saved.settings.clone(),
+            spots: self.saved.spots.clone(),
             today: self.saved.today.clone(),
             history: self.saved.history.clone(),
             sparks: self.saved.sparks,
@@ -307,6 +313,14 @@ impl Brain {
         self.saved.settings = s;
         self.dirty = true;
         self.feel(c, 0);
+    }
+
+    /// Remembers where a pet was put down.
+    pub fn put(&mut self, id: &str, x: f32) {
+        if PETS.contains(&id) && x.is_finite() {
+            self.saved.spots.insert(id.into(), x.clamp(-0.5, 0.5));
+            self.dirty = true;
+        }
     }
 
     fn new_day(&mut self, c: &Clock) {
@@ -780,6 +794,20 @@ mod tests {
         s.scrollu_min = 50;
         l.b.change(&l.c, s);
         assert_eq!(l.b.saved.settings.scrollu_min, 7);
+    }
+    #[test]
+    fn pets_stay_where_they_were_put() {
+        let mut l = Life::at(12, 0);
+        assert!(!l.b.saved.settings.sticky, "they walk about until you ask them not to");
+        l.b.put("toffee", 0.31);
+        l.b.put("rani", 7.0);
+        l.b.put("dragon", 0.1);
+        l.b.put("foxi", f32::NAN);
+        // the main window sends all settings back; that must not move anybody
+        let s = l.b.saved.settings.clone();
+        l.b.change(&l.c, s);
+        let again: Saved = serde_json::from_str(&serde_json::to_string(&l.b.saved).unwrap()).unwrap();
+        assert_eq!(again.spots.into_iter().collect::<Vec<_>>(), [("rani".to_string(), 0.5), ("toffee".to_string(), 0.31)]);
     }
     #[test]
     fn clothes_need_their_sparks() {

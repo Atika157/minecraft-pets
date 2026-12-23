@@ -31,13 +31,20 @@ const sx=x=>innerWidth/2+x*unit,sy=y=>innerHeight-(y+floor)*unit,at=e=>({x:(e.cl
 function lay(){groundG.clear();blocks.length=0;if(!S.settings.ground)return;const n=Math.ceil(WW/5)+2;
  for(let i=0;i<n;i++){const x=(i-(n-1)/2)*5,g=G(groundG,x,0,0);B(g,0,-1,0,5,1,14,i%2?'#a9dc87':'#b3e393');B(g,0,-6,0,5,5,14,i%2?'#b07a4f':'#bb8459');B(g,(i%3-1)*1.4,-2.6,7.1,1,.8,.3,'#e6bd8d');blocks.push({g,x,y:0,to:0})}}
 
+/* "Stay where I put them": a spot is a part of the screen's width, so it survives another size or screen */
+const stuck=()=>S.settings.sticky,spotX=p=>lim(p.spot*WW,-edge(),edge()),remember=p=>{p.spot=p.x/WW;call('spot',{id:p.id,x:p.spot})};
+const playing=p=>p.id==='toffee'&&balls.length||p.id==='panda'&&foods.length||p.id==='malai'&&picnicG||now<(p.lap||0);
 /* after a change of size everybody keeps their place on the screen, then steps apart if it is a squeeze */
 function resettle(){const old=unit;layout();lay();const k=old/unit,e=edge();[...mob,...balls,...foods].forEach(p=>{p.x=lim(p.x*k,-e,e);p.to=p.x});if(picnicG){picnicG.x=lim(picnicG.x*k,-WW/2+11,WW/2-11);picnicG.position.x=picnicG.x}
+ if(stuck()){mob.forEach(p=>p.to=p.x=spotX(p));return}
  const L=mob.slice().sort((a,b)=>a.x-b.x),gap=Math.min(17,2*e/Math.max(1,L.length-1));for(let i=1;i<L.length;i++)L[i].to=Math.max(L[i].to,L[i-1].to+gap);for(let i=L.length,m=e;i--;m=L[i].to-gap)L[i].to=Math.min(L[i].to,m)}
 
 /* ---------- who is out, and how they feel ---------- */
 function cast(){const ids=S.settings.pets;mob=mob.filter(p=>{if(ids.includes(p.id))return true;scrap(p.g);if(held===p)held=null;return false});
- ids.forEach((id,i)=>{let p=get(id);if(!p){p=make(world,id);Object.assign(p,{x:(i-(ids.length-1)/2)*Math.min(34,WW/ids.length)+WW*.18*(ids.length<4?1:0),y:0,vx:0,vy:0,fly:0,flyTo:id==='rani'?6:0,wait:1+Math.random()*4,yaw:0});p.x=lim(p.x,-edge(),edge());p.to=p.x;p.after=()=>feel(p);mob.push(p);if(S.reason==='happy'){p.y=26;p.vy=-1}}
+ ids.forEach((id,i)=>{let p=get(id);if(!p){p=make(world,id);Object.assign(p,{x:(i-(ids.length-1)/2)*Math.min(34,WW/ids.length)+WW*.18*(ids.length<4?1:0),y:0,vx:0,vy:0,fly:0,flyTo:id==='rani'?6:0,wait:1+Math.random()*4,yaw:0});p.spot=S.spots&&S.spots[id]!=null?S.spots[id]:p.x/WW;p.x=stuck()?spotX(p):lim(p.x,-edge(),edge());
+   /* somebody new looks for a free place */
+   if(stuck()&&!(S.spots&&S.spots[id]!=null)){const free=x=>mob.every(q=>Math.abs(q.x-x)>=17);for(let d=0;d<WW&&!free(p.x);d+=4)for(const x of[p.x+d,p.x-d])if(Math.abs(x)<=edge()&&free(x)){p.x=x;break}remember(p)}
+   p.to=p.x;p.after=()=>feel(p);mob.push(p);if(S.reason==='happy'){p.y=26;p.vy=-1}}
   const fit=S.settings.worn[id]||0;if(p.fit!==fit){p.fit=fit;p.set(p.mood)}})}
 function feel(p){if(p===held||p.pw)return;const m=p.napping&&calm()?'asleep':MOOD[S.reason];p.home=m;if(p.mood!==m){p.eat=null;if(m==='asleep'&&!p.napping)p.nap=p.id==='toffee'?Math.floor(Math.random()*3):Math.floor(Math.random()*2);p.set(m)}}
 const feelAll=()=>mob.forEach(feel),brief=(p,m,s=1.8)=>{if(p.pw)return;p.set(m);clearTimeout(p.tm);p.tm=setTimeout(()=>feel(p),s*1000)};
@@ -98,13 +105,13 @@ function stroke(q){const p=mob.find(p=>Math.abs(p.x-q.x)<8&&q.y>p.y+p.fly-1&&q.y
 function tap(p){p.taps=now-(p.tapT||-9)<1.6?p.taps+1:1;p.tapT=now;if(p.taps===1)return false;if(p.taps<6){clearTimeout(p.tm);feel(p);trick(p);return true}
  p.taps=0;if(!asking&&!rest)say(p,fresh(TALK[p.id].poke),3);brief(p,'party',1.5);p.mv=null;p.to=lim(p.x+(p.x>0?-1:1)*45,-edge(),edge());p.flee=now+2.5;return true}
 function company(t){chatStep();if(still||!S.settings.tricks||S.focus_left||!idle())return;const low=mouse&&t-mouseT<1.5&&mouse.my<26;if(!low)lowT=t;
- if(!hunt&&!chat&&t>nextHunt&&t-lowT>1.2){const L=awake().filter(p=>Math.abs(p.x-mouse.x)>13).sort((a,b)=>Math.abs(a.x-mouse.x)-Math.abs(b.x-mouse.x));if(L[0]){hunt={p:L[0],end:t+9,hop:0,n:0};nextHunt=t+40+Math.random()*40}}
+ if(!stuck()&&!hunt&&!chat&&t>nextHunt&&t-lowT>1.2){const L=awake().filter(p=>Math.abs(p.x-mouse.x)>13).sort((a,b)=>Math.abs(a.x-mouse.x)-Math.abs(b.x-mouse.x));if(L[0]){hunt={p:L[0],end:t+9,hop:0,n:0};nextHunt=t+40+Math.random()*40}}
  if(!bub.hidden||hunt||chat)return;if(t>nextInvite)invite();else if(t>nextChat)startChat()}
 
 /* ---------- news from Rust ---------- */
 function state(s){const old=S;S=s;const first=!old;
  if(first||old.settings.size!==s.settings.size||old.settings.ground!==s.settings.ground)resettle();
- if(themeNow!==s.settings.theme)setTheme(s.settings.theme);cast();
+ if(themeNow!==s.settings.theme)setTheme(s.settings.theme);cast();if(old&&!old.settings.sticky&&stuck())mob.forEach(remember);
  if(first||old.reason!==s.reason){if(asking&&asking!=='rest'&&asking!==s.reason)hush();if(rest&&['angry','worried','sad','away'].includes(s.reason)){rest=0;hush()}nextAsk=now+(first?3:s.reason==='sad'?0:.6);
   if(['sad','worried','angry'].includes(s.reason)){mob.forEach(p=>{clearTimeout(p.tm);p.napping=false;p.y||(p.mv=null)});endPicnic()}
   else if(villain&&!chase){chase=true;mob.forEach(p=>p.napping=false)}
@@ -136,7 +143,7 @@ const PLAYS={
  feed(){const p=get('panda');if(!p)return;wake(p);if(foods.length>3)world.remove(foods.shift().g);const k=Math.floor(Math.random()*2),g=stalk(world,k,4);g.scale.setScalar(.85);foods.push({g,k,x:lim(p.x+(Math.random()<.5?-1:1)*(12+Math.random()*16),-edge(),edge()),y:26,vy:0,tip:0})},
  fox(){const p=get('foxi');if(!p)return;const k=pick(['dive','listen','dig','zoom']);move(p,FOXY[k]);say(p,{dive:'Something moved!',listen:'Shh. I hear something.',dig:'Shall I hide this for later?',zoom:'Zoomies!'}[k],3.5)},
  basket(){const p=get('malai');if(!p)return;if(picnicG)return endPicnic();picnicG=G(world);const g=picnic(picnicG);g.visible=true;picnicG.scale.setScalar(.8);picnicG.x=lim(p.x-4,-WW/2+11,WW/2-11);picnicG.position.set(picnicG.x,1.2,-1);picnicEnd=now+180;p.to=picnicG.x+4.2;say(p,'It’s picnic weather today!',4)},
- fly(){const p=get('rani');if(!p||p.y)return;p.flyTo=Math.min(innerHeight/unit*.6,70);p.to=-Math.sign(p.x||1)*edge()*.8;p.wait=9;say(p,'One lap, then work.',3)},
+ fly(){const p=get('rani');if(!p||p.y)return;p.flyTo=Math.min(innerHeight/unit*.6,70);p.to=-Math.sign(p.x||1)*edge()*.8;p.wait=9;p.lap=now+9;say(p,'One lap, then work.',3)},
  look(){startRest()},
  /* a short visit, only to say hello */
  scrollu(){if(villain)return;mob.forEach(wake);arrive();visit=now+9;mob.forEach(p=>brief(p,'worried',8));talk(pick(mob),'worried',5)},
@@ -154,7 +161,7 @@ function habits(p,t){p.run=t<(p.flee||0)?30:0;if(p.napping){p.to=p.x;if(t>p.wake
   const o=foods.length&&near(foods,p);if(o){p.run=9;p.to=lim(o.x,-edge(),edge());if(Math.abs(o.x-p.x)<6&&!o.y&&!o.vy){world.remove(o.g);foods.splice(foods.indexOf(o),1);p.eat={k:o.k,t,d:4.2}}return}}
  if(p.id==='malai'&&picnicG){p.to=picnicG.x+4.2;return}
  /* now and then, something only they do */
- if(S.settings.tricks&&!still&&!S.focus_left&&p.mv==null&&t>(p.fun||(p.fun=t+8+Math.random()*25))){p.fun=t+22+Math.random()*35;trick(p)}}
+ if(S.settings.tricks&&!stuck()&&!still&&!S.focus_left&&p.mv==null&&t>(p.fun||(p.fun=t+8+Math.random()*25))){p.fun=t+22+Math.random()*35;trick(p)}}
 
 /* ---------- one step of the world ---------- */
 function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||villain||balls.length||foods.length||picnicG);
@@ -166,6 +173,8 @@ function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||vill
     /* a short stroll, but not into somebody else's seat */
     for(let k=0;k<6;k++){p.to=lim(p.x+(Math.random()-.5)*70,-e,e);if(!mob.some(q=>q!==p&&Math.abs(q.to-p.to)<15))break}
     p.flyTo=p.id==='rani'?3+Math.random()*12:0;p.wait=S.focus_left?25+Math.random()*30:4+Math.random()*9}
+   if(p.put&&!p.y&&!p.vy){p.put=false;if(stuck())remember(p)}
+   if(stuck()&&!p.y&&!p.vy&&!playing(p)){p.to=spotX(p);p.flyTo=0}
    if(!still&&!p.y&&!p.vy&&p.mv==null&&!p.pw&&MOOD[S.reason]!=='asleep'&&!p.napping){const d=p.to-p.x,sp=p.run||(villain?chase?34:22:p.id==='panda'?4.5:p.id==='rani'?11:7);if(Math.abs(d)>.5){p.x+=Math.sign(d)*Math.min(Math.abs(d),sp*dt);walk=true;busy=true;want=Math.sign(d)*(p.id==='rani'?.9:1.2)}}}
   if(p.napping||MOOD[S.reason]==='asleep')want=-.12;else if(t<lookT)want=2.6;else if(!walk&&villain)want=lim((villain.x-p.x)/30,-.9,.9);else if(!walk&&chat&&(p===chat.a||p===chat.b))want=(p===chat.a?-1:1)*chat.s*.95;else if(!walk&&mouse)want=lim((mouse.x-p.x)/40,-.9,.9);
   if(p.mv!=null||p.pw||p.eat)busy=true;
@@ -173,7 +182,13 @@ function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||vill
   p.g.position.set(p.x,p.y+p.fly+(p.id==='malai'&&picnicG&&Math.abs(p.x-picnicG.x-4.2)<4?1.2:0),(i%3)*1.6);p.g.rotation.y=p.yaw;p.g.rotation.z=p===held||p.y>0?lim(-p.vx/90,-.6,.6):0;pose(p,t,walk);
   if(p.batT&&t-p.batT<.35&&p.p.paws){const h=Math.sin((t-p.batT)/.35*3.14);p.p.paws[1].rotation.set(-h*1.7,0,h*.4);p.p.legs[1].rotation.x=-h*1.5}});
  company(t);villainStep(t,dt);blocks.forEach(b=>{b.y+=(b.to-b.y)*Math.min(1,dt*5);b.g.position.y=b.y});
- chatter();placeBubble();R.render(world,cam);return busy}
+ chatter();placeBubble();
+ /* When they sit still, or nobody is at the computer, the last picture simply stays. Without new
+    pictures the system takes back about 100 MB of graphics memory. */
+ const sig=mob.map(p=>p.id+p.mood+p.fit).join()+cv.dataset.k;
+ if(sig!==drawn||busy||held||rest||chat||!bub.hidden||!(stuck()||S.reason==='away')||['sad','worried','angry'].includes(S.reason)||t<lookT+3||mob.some(p=>p.fly>.02||p.mood!==p.home))alive=t;
+ resting=t-alive>2.5;if(!resting){drawn=sig;R.render(world,cam)}return busy}
+let drawn='',alive=0,resting=false;
 
 /* ---------- the mouse ---------- */
 function rects(){const r=mob.map(p=>[sx(p.x)-7.5*unit,sy(p.y+p.fly+20),15*unit,21*unit]).concat(balls.map(o=>[sx(o.x)-3*unit,sy(o.y+4.5),6*unit,6*unit]));if(!bub.hidden){const b=bub.getBoundingClientRect();r.push([b.x,b.y,b.width,b.height+8])}return r.map(q=>q.map(Math.round))}
@@ -181,11 +196,11 @@ let sent='';function tellHits(){const r=rects(),k=JSON.stringify(r)+!!held+Math.
 let down=null;
 addEventListener('pointerdown',e=>{if(e.button||e.ctrlKey&&MAC||e.target.closest('#bubble'))return;const q=at(e),o=balls.find(o=>Math.hypot(o.x-q.x,o.y+1.5-q.y)<4),p=o||mob.filter(p=>Math.abs(p.x-q.x)<8&&q.y>p.y+p.fly-2&&q.y<p.y+p.fly+21).sort((a,b)=>Math.abs(a.x-q.x)-Math.abs(b.x-q.x))[0];if(!p)return;
  down={p,x:e.clientX,y:e.clientY,dy:q.y-p.y-(p.fly||0),ball:!!o,t:performance.now()};held=p;p.vx=p.vy=0;if(!o){p.y+=p.fly;p.fly=0;p.eat=null;p.mv=null}document.body.classList.add('held');hurry();cv.setPointerCapture(e.pointerId);tellHits()});
-addEventListener('pointermove',e=>{const q=at(e);mouse={x:q.x,y:q.y,my:q.y};mouseT=now;if(!held)return stroke(q);if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<5)return;
+addEventListener('pointermove',e=>{const q=at(e);mouse={x:q.x,y:q.y,my:q.y};mouseT=now;alive=now;hurry();if(!held)return stroke(q);if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<5)return;
  if(!down.moved){down.moved=true;if(!down.ball){held.napping=false;if(!held.pw)held.set('party')}}
  const t=performance.now(),dt=Math.max(8,t-down.t)/1000,ny=Math.max(0,q.y-down.dy);held.vx=.6*held.vx+.4*(q.x-held.x)/dt;held.vy=.6*held.vy+.4*(ny-held.y)/dt;held.x=q.x;held.y=ny;down.t=t});
 function drop(){if(!held)return;const p=held,d=down;held=down=null;document.body.classList.remove('held');
- if(d.moved){const old=performance.now()-d.t>120;p.vx=old?0:lim(p.vx,-110,110);p.vy=old?0:lim(p.vy,-110,130);p.to=p.x;if(!d.ball)setTimeout(()=>feel(p),900)}
+ if(d.moved){const old=performance.now()-d.t>120;p.vx=old?0:lim(p.vx,-110,110);p.vy=old?0:lim(p.vy,-110,130);p.to=p.x;p.put=!d.ball;if(!d.ball)setTimeout(()=>feel(p),900)}
  else if(!d.ball){p.vx=p.vy=0;if(p.y<9&&p.id!=='rani')p.y=0;else if(p.id==='rani'){p.fly=p.y;p.y=0}
   if(p.napping)wake(p);else if(calm()&&tap(p));else if(calm()){brief(p,'love',2.6);hearts(p);if(!asking)talk(p,'love',2.6)}else if(S.reason==='angry')talk(p,'angry',4)}
  tellHits()}
@@ -197,11 +212,11 @@ addEventListener('contextmenu',e=>{e.preventDefault();drop();call('open_menu')})
 let last=0,gap=0,timer=0,frame=0;const next=()=>{clearTimeout(timer);cancelAnimationFrame(frame);const go=()=>frame=requestAnimationFrame(loop);if(seen&&!gap)go();else timer=setTimeout(go,seen?gap-10:500)};
 /* somebody touched them: do not wait for the next slow picture */
 const hurry=()=>{if(gap){gap=0;next()}};
-function loop(ms){next();if(!seen||!S)return;const dt=Math.min(.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?0:MOOD[S.reason]==='asleep'?50:33;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
+function loop(ms){next();if(!seen||!S)return;const dt=Math.min(.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?0:resting?250:MOOD[S.reason]==='asleep'?50:33;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
 on('state',s=>{const r=S&&S.reason;state(s);if(r!==s.reason)hurry()});on('cheer',c=>{cheer(c);hurry()});on('play',w=>{hurry();const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
-on('mouse',([x,y])=>{if(!held){mouse={x:(x-innerWidth/2)/unit,y:0,my:(innerHeight-y)/unit-floor};mouseT=now}});on('remark',r=>{remark(r);hurry()});on('seen',v=>{seen=v;if(v)sent=''});
-addEventListener('resize',()=>{if(S)resettle()});
+on('mouse',([x,y])=>{if(!held){mouse={x:(x-innerWidth/2)/unit,y:0,my:(innerHeight-y)/unit-floor};mouseT=now;if(mouse.my<40&&mob.some(p=>Math.abs(p.x-mouse.x)<30)){alive=now;hurry()}}});on('remark',r=>{remark(r);hurry()});on('seen',v=>{seen=v;if(v){sent='';drawn='';hurry()}});
+addEventListener('resize',()=>{if(S){resettle();drawn=''}});
 call('get_state').then(s=>{if(s){state(s);requestAnimationFrame(loop)}});
 /* for the tests in tools/ */
-window.MINECRAFT_PETS={get S(){return S},get mob(){return mob},get villain(){return villain},get balls(){return balls},get foods(){return foods},get picnic(){return picnicG},get chat(){return chat},get hunt(){return hunt},soon(k){if(k==='chat')nextChat=0;if(k==='hunt')nextHunt=0;if(k==='invite')nextInvite=0},rects,bub}
+window.MINECRAFT_PETS={get S(){return S},get mob(){return mob},get villain(){return villain},get balls(){return balls},get foods(){return foods},get picnic(){return picnicG},get chat(){return chat},get hunt(){return hunt},get resting(){return resting},soon(k){if(k==='chat')nextChat=0;if(k==='hunt')nextHunt=0;if(k==='invite')nextInvite=0},rects,bub}
 }

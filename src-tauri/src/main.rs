@@ -26,7 +26,7 @@ use std::{
     time::Duration,
 };
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewUrl, WebviewWindowBuilder, Wry,
 };
@@ -119,7 +119,13 @@ fn settings(app: AppHandle, new: Settings) {
         let m = app.autolaunch();
         let _ = if on { m.enable() } else { m.disable() };
     }
+    fresh_menu(&app);
     tell(&app);
+}
+/// A pet was put down here ("Stay where I put them").
+#[tauri::command]
+fn spot(app: AppHandle, id: String, x: f32) {
+    brain(&app).put(&id, x);
 }
 /// Quiet for so many minutes; 1440 is until tomorrow, 0 turns reminders back on.
 #[tauri::command]
@@ -302,6 +308,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &hush,
         &line()?,
         &item("room", "Open minecraft_pets", true)?,
+        &CheckMenuItem::with_id(app, "stay", "Stay where I put them", true, s.settings.sticky, None::<&str>)?,
         &item("away", if away { "Bring the pets back" } else { "Hide the pets" }, true)?,
         &item("quit", "Quit", true)?,
     ])?;
@@ -326,6 +333,11 @@ fn on_menu(app: &AppHandle, id: &str) {
         "look" => play(app.clone(), "look".into()),
         "room" => show_room(app, None),
         "update" => show_room(app, Some("settings".into())),
+        "stay" => {
+            let mut new = brain(app).saved.settings.clone();
+            new.sticky = !new.sticky;
+            settings(app.clone(), new);
+        }
         "away" => {
             {
                 let mut b = brain(app);
@@ -378,8 +390,9 @@ fn follow_mouse(app: AppHandle) {
     let (mut solid, mut last, mut n) = (None, (0.0, 0.0), 0u32);
     let mut place = None; // where the strip is; looked up once a second, not every time
     let mut near = true; // far from every pet there is no hurry
+    let (mut before, mut lying) = ((0.0, 0.0), 0u32); // and none while the mouse lies still
     loop {
-        thread::sleep(Duration::from_millis(if near { 16 } else { 50 }));
+        thread::sleep(Duration::from_millis(if lying > 40 { 80 } else if near { 16 } else { 50 }));
         n = n.wrapping_add(1);
         if place.is_none() || n % if near { 60 } else { 20 } == 0 {
             let Some(w) = app.get_webview_window("strip") else { return };
@@ -393,6 +406,8 @@ fn follow_mouse(app: AppHandle) {
             };
         }
         let (Some(m), Some((w, p, k))) = (place.as_ref().and_then(|(_, _, k)| watch::mouse(*k)), &place) else { continue };
+        lying = if m == before { lying.saturating_add(1) } else { 0 };
+        before = m;
         let (x, y) = ((m.0 - f64::from(p.x)) / *k, (m.1 - f64::from(p.y)) / *k);
         let s = shared(&app);
         let held = s.held.load(Ordering::Relaxed);
@@ -498,7 +513,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![get_state, ask_to_see, deed, settings, hush, play, hits, open_menu, open_room, update_info, check_update, install_update])
+        .invoke_handler(tauri::generate_handler![get_state, ask_to_see, deed, settings, spot, hush, play, hits, open_menu, open_room, update_info, check_update, install_update])
         .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
         .setup(|app| {
             let h = app.handle().clone();
