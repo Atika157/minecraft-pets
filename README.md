@@ -24,10 +24,6 @@ Needs Node, Rust and the Microsoft C++ build tools.
 
 The rules are in `src-tauri/src/brain.rs`. The pets are drawn in `ui/models.js`, what they say is in `ui/cast.js`, the taskbar is `ui/strip.js` and the main window is `ui/room.js`.
 
-## Credits
-
-Rani began as the bee from [Pip](https://github.com/AbdullahZafs/pip-pet) by Abdullah Zafar, used under the MIT licence. The full notice is in `ui/models.js`. Drawing uses three.js (MIT). The fonts are Nunito and Pixelify Sans (SIL Open Font License).
-
 ## Licence
 
 minecraft_pets is open source under the [MIT licence](LICENSE). The bee, three.js and the fonts keep their own licences, listed above.
