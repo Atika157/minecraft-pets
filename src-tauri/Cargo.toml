@@ -1,6 +1,6 @@
 [package]
 name = "minecraft_pets"
-version = "0.1.5"
+version = "0.1.6"
 description = "minecraft_pets: blocky little friends who live on your taskbar and look after you"
 edition = "2021"
 

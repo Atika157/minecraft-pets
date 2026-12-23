@@ -2,6 +2,7 @@
 //
 //   brain.rs   every rule: moods, timers, sparks, saving
 //   sites.rs   is this window title a scroll site?
+//   apps.rs    what sort of thing did you open, and is it worth a comment?
 //   watch.rs   what Windows or macOS can tell us: idle time, front window, mouse
 //   main.rs    two windows, the menu, and the one-second heartbeat
 //
@@ -12,6 +13,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod apps;
 mod brain;
 mod sites;
 mod watch;
@@ -374,6 +376,7 @@ fn follow_mouse(app: AppHandle) {
 }
 fn heartbeat(app: AppHandle) {
     let (mut told, mut n) = (String::new(), 0u32);
+    let mut watcher = apps::Watcher::default();
     loop {
         thread::sleep(Duration::from_secs(1));
         n = n.wrapping_add(1);
@@ -382,9 +385,15 @@ fn heartbeat(app: AppHandle) {
         let seen = Seen {
             idle: watch::idle(),
             full: front.as_ref().is_some_and(|f| f.full),
-            site: front.and_then(|f| sites::find(&f.exe, &f.title, &sites)),
+            site: front.as_ref().and_then(|f| sites::find(&f.exe, &f.title, &sites)),
         };
         let c = Clock::real();
+        // the pets hear what kind of thing it is, never the title
+        let thing = front.and_then(|f| apps::kind(&f.exe, &f.title, seen.site.is_some()));
+        let remark = watcher.step(c.now, thing, seen.idle < brain::AWAY && !seen.full);
+        if let Some(r) = remark.filter(|_| brain(&app).saved.settings.comments) {
+            let _ = app.emit_to("strip", "remark", r);
+        }
         let (cheer, key) = {
             let mut b = brain(&app);
             let before = b.saved.sparks;

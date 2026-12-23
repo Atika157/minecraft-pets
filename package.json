@@ -1,7 +1,7 @@
 {
   "name": "minecraft_pets",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "scripts": { "dev": "tauri dev", "build": "tauri build", "release": "node tools/release.mjs", "test": "cargo test --manifest-path src-tauri/Cargo.toml" },
   "devDependencies": { "@tauri-apps/cli": "^2" }
 }

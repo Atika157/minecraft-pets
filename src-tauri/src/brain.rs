@@ -39,6 +39,7 @@ pub struct Settings {
     pub accent: String, // berry, plum, rose, sage
     pub ground: bool,
     pub tricks: bool,
+    pub comments: bool, // may they say something about what you open?
     pub autostart: bool,
     pub updates: bool, // look for a new version once a day
     pub water_min: u64,
@@ -67,6 +68,7 @@ impl Default for Settings {
             accent: "berry".into(),
             ground: false,
             tricks: true,
+            comments: true,
             autostart: false,
             updates: true,
             water_min: 60,

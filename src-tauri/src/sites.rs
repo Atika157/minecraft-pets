@@ -19,7 +19,7 @@ pub fn tidy(s: &str) -> String {
     s.trim().chars().take(40).collect()
 }
 
-fn parts(title: &str) -> Vec<String> {
+fn split(title: &str) -> Vec<String> {
     let t: String = title.to_lowercase().chars().filter(|c| !matches!(c, '\u{200b}' | '\u{200e}' | '\u{200f}')).collect();
     let mut t = t.replace(['–', '—'], "-").replace([' ', '\u{a0}'], " ");
     for sep in [" | ", " • ", " · ", " / ", " : "] {
@@ -29,7 +29,7 @@ fn parts(title: &str) -> Vec<String> {
 }
 
 /// "(3) Instagram" -> "instagram", "Instagram and 4 more pages" -> "instagram"
-fn plain(p: &str) -> &str {
+pub fn plain(p: &str) -> &str {
     let mut p = p;
     if let Some(rest) = p.strip_prefix('(').and_then(|r| r.split_once(") ")) {
         if rest.0.trim_end_matches('+').chars().all(|c| c.is_ascii_digit()) {
@@ -44,15 +44,12 @@ fn plain(p: &str) -> &str {
     p.trim()
 }
 
-pub fn find(exe: &str, title: &str, sites: &[String]) -> Option<String> {
-    let exe = exe.to_lowercase();
-    let exe = exe.trim_end_matches(".exe");
-    let mut p = parts(title);
-    if !BROWSERS.contains(&exe) {
-        // apps from the Store all run inside "ApplicationFrameHost"
-        let name = if exe == "applicationframehost" { p.first().map(String::as_str).unwrap_or("") } else { exe };
-        return sites.iter().find(|s| !s.is_empty() && name == s.as_str()).cloned();
-    }
+pub fn is_browser(exe: &str) -> bool {
+    BROWSERS.contains(&exe)
+}
+/// The title of a tab in pieces, without the browser's own name and the profile's.
+pub fn parts(exe: &str, title: &str) -> Vec<String> {
+    let mut p = split(title);
     if p.len() > 1 && p.last().is_some_and(|l| BROWSER_NAMES.contains(&l.as_str())) {
         let edge = p.pop().unwrap() == "microsoft edge";
         // Edge puts the profile name before its own: "Instagram - Personal - Microsoft Edge"
@@ -63,6 +60,19 @@ pub fn find(exe: &str, title: &str, sites: &[String]) -> Option<String> {
         // on a Mac the profile comes last: "Instagram - Google Chrome - Atika"
         p.truncate(p.len() - 2);
     }
+    p
+}
+
+pub fn find(exe: &str, title: &str, sites: &[String]) -> Option<String> {
+    let exe = exe.to_lowercase();
+    let exe = exe.trim_end_matches(".exe");
+    if !BROWSERS.contains(&exe) {
+        // apps from the Store all run inside "ApplicationFrameHost"
+        let p = split(title);
+        let name = if exe == "applicationframehost" { p.first().map(String::as_str).unwrap_or("") } else { exe };
+        return sites.iter().find(|s| !s.is_empty() && name == s.as_str()).cloned();
+    }
+    let p = parts(exe, title);
     let first = plain(p.first()?);
     let last = plain(p.last()?);
     let whole = title.to_lowercase();
