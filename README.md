@@ -1,8 +1,24 @@
 # minecraft_pets
 
-Five blocky pets who live on your taskbar and look after you: Toffee the cat, Rani the bee, Ladoo the panda, Foxi the fox and Malai the rabbit.
+Five blocky pets who live on your taskbar (or above your Dock) and look after you: Toffee the cat, Rani the bee, Ladoo the panda, Foxi the fox and Malai the rabbit.
 
-**[Download for Windows](https://github.com/Atika157/minecraft-pets/releases/latest)** (64-bit). Open the page, download the `setup.exe` file and run it. After that, updates are one click in Settings. The installer is not signed, so Windows may show a warning: choose **More info**, then **Run anyway**.
+## Download
+
+| | Installer | Works on |
+|---|---|---|
+| **Windows** | **[Download the .exe](https://github.com/Atika157/minecraft-pets/releases/download/v0.1.5/minecraft_pets_0.1.5_x64-setup.exe)** | 64-bit Windows 10 and 11 |
+| **Mac** | **[Download the .dmg](https://github.com/Atika157/minecraft-pets/releases/download/v0.1.5/minecraft_pets_0.1.5_mac.dmg)** | MacBooks and other Macs, Apple chip or Intel, macOS 13 or newer |
+
+After that, updates are one click in Settings. Every version is on the [releases page](https://github.com/Atika157/minecraft-pets/releases).
+
+**On Windows:** open the file. The installer is not signed, so Windows may show a warning: choose **More info**, then **Run anyway**.
+
+**On a Mac:**
+
+1. Open the `.dmg` and drag minecraft_pets into Applications.
+2. Open it from Applications. Apple has not checked this app, so your Mac will block it the first time. Close that message.
+3. Go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
+4. To let Scrollu notice scrolling, open the **Scrollu** page in the app and choose **Allow**. Your Mac then asks for the Accessibility permission. The app uses it to read the title of the window in front, and nothing is written down. Your Mac may ask again after an update.
 
 - They remind you to drink water, rest your eyes, stretch and go to bed. One click answers them.
 - When you scroll too long, Scrollu the scroll monster turns up. After 7 minutes the pets get angry. Close the site and they chase Scrollu away. Scrollu has a page of its own, where you choose when it comes and which sites feed it.
@@ -11,19 +27,21 @@ Five blocky pets who live on your taskbar and look after you: Toffee the cat, Ra
 - See your week at a glance, and quiet the reminders for a while when you need to.
 - They hide while anything is full screen.
 - Make them bigger or smaller, and pick a light or dark theme and one of four colours, in Settings.
-- Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` logs a glass from anywhere.
+- Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` (`Control + Option + D` on a Mac) logs a glass from anywhere.
 
 Everything is saved in one file on your computer. The app only goes online to look for updates on GitHub, and you can turn that off in Settings.
 
 ## Work on it
 
-Needs Node, Rust and the Microsoft C++ build tools.
+Needs Node and Rust, plus the Microsoft C++ build tools on Windows or Xcode's command line tools on a Mac.
 
     npm install
     npm run dev      # run it
     npm test         # test the rules
     npm run build    # make the installer
     npm run release  # make a signed installer and latest.json for the updater (needs the private key)
+
+The Mac app is built on GitHub by `.github/workflows/mac.yml`. Put its files in `src-tauri/target/mac` before `npm run release`, and they are signed and added to `latest.json` too.
 
 The rules are in `src-tauri/src/brain.rs`. The pets are drawn in `ui/models.js`, what they say is in `ui/cast.js`, the taskbar is `ui/strip.js`, the main window is `ui/room.js` and the garden is `ui/garden.js`.
 

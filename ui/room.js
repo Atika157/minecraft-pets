@@ -26,6 +26,11 @@ function stand(c,H=29,mid=11){const s=scene(),v={c,s,p:null,yaw:0,want:0,id:'',s
 const live=stand($('#live'),34,13.5),model=stand($('#model'));
 function photo(c,id,fit){const k=id+fit;if(c.k===k||!c.clientWidth)return;c.k=k;const sc=scene(),p=make(sc,id);p.fit=fit;p.set('happy');p.seed=0;pose(p,0,false);paint(c,sc,28,10.5,[13,18,34])}
 
+/* what an outfit or a power looks like; each picture is drawn once and kept */
+const SHOTS={};
+function shot(id,fit,pow=-1){const k=`${id} ${fit} ${pow}`;if(SHOTS[k])return SHOTS[k];const c=document.createElement('canvas'),sc=scene(),p=make(sc,id);Object.defineProperties(c,{clientWidth:{value:140},clientHeight:{value:104}});p.fit=fit;p.set('happy');p.seed=0;let t=0;
+ if(pow>=0){power(p,pow,0);t=LONG[pow]*(pow?.45:id==='panda'?.17:.45)}pose(p,t,false);paint(c,sc,...(pow===4?[38,13]:pow===3?[32,10]:pow>0?[27,10]:pow===0?[27,11]:id==='rani'?[19,8.5]:id==='malai'?[21,9]:[23,10]),[13,18,34]);return SHOTS[k]=c.toDataURL()}
+
 /* ---------- today ---------- */
 const FEEL={happy:['escape','All good','Everything’s on track','Everyone is happy.'],away:['faint','Napping','See you soon','Move the mouse and they wake up.'],bed:['focus','Bedtime','Time for bed','They are asleep. You should be too.'],thirsty:['water','Thirsty','Time for some water',''],tired:['eye','Tired eyes','Rest your eyes','Look at something far away for 20 seconds.'],stretch:['stretch','Stiff','Time to stretch','Stand up and reach for the ceiling.'],worried:['stretch','Scrolling','Scrollu is here','Close the site now and earn 2 sparks.'],angry:['pink','Angry','That’s enough scrolling','']};
 const GO={water:['drop','I drank water'],look:['eye','Start 20 seconds'],stretch:['stretch','I stretched'],focus:['timer','Stop focus']};
@@ -117,8 +122,8 @@ $('#pow').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!model.
 function pets(){const s=S.settings;$('#outN').textContent=`${s.pets.length} on your screen`;$$('#cast button').forEach(b=>{const id=b.dataset.id,o=s.pets.includes(id);b.setAttribute('aria-pressed',id===who);b.classList.toggle('off',!o);b.lastChild.textContent=o?'Out':'At home';photo(b.firstChild,id,s.worn[id]||0)});
  const q=CAST[who];$('#pn').textContent=q.name;$('#pi').textContent=q.is;$('#out').checked=s.pets.includes(who);model.set(who,s.worn[who]||0,'happy');
  const lock=at=>S.sparks>=at?'':`<small>${icon('lock')}${at} sparks</small>`;
- put('#wear',q.wear.map((n,i)=>{const at=i?WEAR_AT[i-1]:0;return`<button data-n="${i}" aria-pressed="${(s.worn[who]||0)===i}" ${S.sparks<at?'disabled':''}>${n}${lock(at)}</button>`}).join(''));
- put('#pow',q.power.map((n,i)=>`<button data-n="${i}" ${S.sparks<POWER_AT[i]?'disabled':''}>${n}${lock(POWER_AT[i])}</button>`).join(''))}
+ put('#wear',q.wear.map((n,i)=>{const at=i?WEAR_AT[i-1]:0;return`<button data-n="${i}" aria-pressed="${(s.worn[who]||0)===i}" ${S.sparks<at?'disabled':''}><img src="${shot(who,i)}" alt=""><b>${n}</b>${lock(at)}</button>`}).join(''));
+ put('#pow',q.power.map((n,i)=>`<button data-n="${i}" ${S.sparks<POWER_AT[i]?'disabled':''}><img src="${shot(who,s.worn[who]||0,i)}" alt=""><b>${n}</b>${lock(POWER_AT[i])}</button>`).join(''))}
 
 /* ---------- reminders, rules, settings ---------- */
 $$('[data-n][data-o]').forEach(x=>x.onchange=()=>save({[x.dataset.n]:+x.value}));$$('[data-b]').forEach(x=>x.onchange=()=>save({[x.dataset.b]:x.checked}));
