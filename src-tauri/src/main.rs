@@ -308,7 +308,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &hush,
         &line()?,
         &item("room", "Open minecraft_pets", true)?,
-        &CheckMenuItem::with_id(app, "stay", "Stay where I put them", true, s.settings.sticky, None::<&str>)?,
+        &CheckMenuItem::with_id(app, "walk", "Walk around", true, s.settings.walk, None::<&str>)?,
+        &CheckMenuItem::with_id(app, "follow", "Follow my mouse", true, s.settings.follow, None::<&str>)?,
         &item("away", if away { "Bring the pets back" } else { "Hide the pets" }, true)?,
         &item("quit", "Quit", true)?,
     ])?;
@@ -333,9 +334,10 @@ fn on_menu(app: &AppHandle, id: &str) {
         "look" => play(app.clone(), "look".into()),
         "room" => show_room(app, None),
         "update" => show_room(app, Some("settings".into())),
-        "stay" => {
+        "walk" | "follow" => {
             let mut new = brain(app).saved.settings.clone();
-            new.sticky = !new.sticky;
+            let on = if id == "walk" { &mut new.walk } else { &mut new.follow };
+            *on = !*on;
             settings(app.clone(), new);
         }
         "away" => {
@@ -417,8 +419,8 @@ fn follow_mouse(app: AppHandle) {
         if solid != Some(on) && w.set_ignore_cursor_events(!on).is_ok() {
             solid = Some(on);
         }
-        // they turn their heads slowly: small moves and quick repeats would change nothing
-        if n % if near { 5 } else { 2 } == 0 && (x - last.0).abs().max((y - last.1).abs()) >= 8.0 && !s.asleep.load(Ordering::Relaxed) {
+        // only for pets that follow the mouse. They turn their heads slowly: small moves and quick repeats would change nothing
+        if n % if near { 5 } else { 2 } == 0 && (x - last.0).abs().max((y - last.1).abs()) >= 8.0 && !s.asleep.load(Ordering::Relaxed) && brain(&app).saved.settings.follow {
             last = (x, y);
             let _ = app.emit_to("strip", "mouse", (x, y));
         }

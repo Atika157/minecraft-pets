@@ -42,7 +42,10 @@ pub struct Settings {
     pub accent: String, // buttons and panels: berry, plum, rose, sage or "#rrggbb"
     pub ground: bool,
     pub tricks: bool,
-    pub sticky: bool, // they stay where you put them, and sit still
+    /// may they stroll about? Off: they sit still where you put them, which costs almost nothing.
+    /// (Up to 0.3.0 this was "sticky", the other way round and off, so old files start still too.)
+    pub walk: bool,
+    pub follow: bool, // do they look at the mouse, and chase it when they may walk?
     pub comments: bool, // may they say something about what you do?
     pub chatty: u8, // how much: 1 sometimes, 2 often, 3 about everything
     pub autostart: bool,
@@ -74,7 +77,8 @@ impl Default for Settings {
             accent: "berry".into(),
             ground: false,
             tricks: true,
-            sticky: false,
+            walk: false,
+            follow: false,
             comments: true,
             chatty: 3,
             autostart: false,
@@ -810,7 +814,9 @@ mod tests {
     #[test]
     fn pets_stay_where_they_were_put() {
         let mut l = Life::at(12, 0);
-        assert!(!l.b.saved.settings.sticky, "they walk about until you ask them not to");
+        let still = |s: &Settings| !s.walk && !s.follow;
+        assert!(still(&l.b.saved.settings), "they sit still until you ask them to move");
+        assert!(still(&serde_json::from_str(r#"{"sticky":false,"tricks":true}"#).unwrap()), "also after an update");
         l.b.put("toffee", 0.31);
         l.b.put("rani", 7.0);
         l.b.put("dragon", 0.1);
