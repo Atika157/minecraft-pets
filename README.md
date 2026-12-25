@@ -6,8 +6,8 @@ Five blocky pets who live on your taskbar (or above your Dock) and look after yo
 
 | | Installer | Works on |
 |---|---|---|
-| **Windows** | **[Download the .exe](https://github.com/Atika157/minecraft-pets/releases/download/v0.3.0/minecraft_pets_0.3.0_x64-setup.exe)** | 64-bit Windows 10 and 11 |
-| **Mac** | **[Download the .dmg](https://github.com/Atika157/minecraft-pets/releases/download/v0.3.0/minecraft_pets_0.3.0_mac.dmg)** | MacBooks and other Macs, Apple chip or Intel, macOS 13 or newer |
+| **Windows** | **[Download the .exe](https://github.com/Atika157/minecraft-pets/releases/download/v0.4.0/minecraft_pets_0.4.0_x64-setup.exe)** | 64-bit Windows 10 and 11 |
+| **Mac** | **[Download the .dmg](https://github.com/Atika157/minecraft-pets/releases/download/v0.4.0/minecraft_pets_0.4.0_mac.dmg)** | MacBooks and other Macs, Apple chip or Intel, macOS 13 or newer |
 
 After that, updates are one click in Settings. Every version is on the [releases page](https://github.com/Atika157/minecraft-pets/releases).
 
