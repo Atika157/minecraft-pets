@@ -63,7 +63,7 @@ malai:{
 
 /* any of them can say these */
 const ANY={
- study:["ok academic comeback. we see you.","lock in. i’ll be quiet. mostly.","canon event: you actually open the notes.","people who study with a pet are 73% cooler, according to a study i just made up.","future you just sent a thank you text.","brain gains loading…","romanticise it. tea. good light. notes.","ngl this is so attractive of you. academically."],
+ study:["ok academic comeback. we see you.","lock in. i’ll be quiet. mostly.","canon event: you actually open the notes.","people who study with a pet are 73% cooler, according to a study i just made up.","future you just sent a thank you text.","brain gains loading…","romanticise it. tea. good light. notes.","ngl this is so iconic of you. academically."],
  work:["lock in era.","born to frolic, forced to {app}.","let them cook.","ok we’re so back.","gold star behaviour already.","how it feels to open {app} voluntarily: heroic.","please stop asking santa for an awesome worker. you’re taken.","main character at their desk. cinematic."],
  write:["one line. then another. that’s the whole trick.","ok author. drop the first sentence.","the draft can be bad. drafts are supposed to be a mess.","your keyboard is about to be so loud.","write now, delete dramatically later."],
  code:["it works on my machine. i don’t have a machine.","one semicolon and we’re all cooked.","hacker voice: i’m in.","delulu is thinking it’ll run first try. run it.","may your errors be on line one.","touch code now, touch grass after."],
