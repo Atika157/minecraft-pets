@@ -111,7 +111,7 @@ function company(t){chatStep();if(still||!S.settings.tricks||S.focus_left||!idle
 /* ---------- news from Rust ---------- */
 function state(s){const old=S;S=s;const first=!old;
  if(first||old.settings.size!==s.settings.size||old.settings.ground!==s.settings.ground)resettle();
- if(themeNow!==s.settings.theme)setTheme(s.settings.theme);cast();if(old&&!old.settings.sticky&&stuck())mob.forEach(remember);
+ cast();if(old&&!old.settings.sticky&&stuck())mob.forEach(remember);
  if(first||old.reason!==s.reason){if(asking&&asking!=='rest'&&asking!==s.reason)hush();if(rest&&['angry','worried','sad','away'].includes(s.reason)){rest=0;hush()}nextAsk=now+(first?3:s.reason==='sad'?0:.6);
   if(['sad','worried','angry'].includes(s.reason)){mob.forEach(p=>{clearTimeout(p.tm);p.napping=false;p.y||(p.mv=null)});endPicnic()}
   else if(villain&&!chase){chase=true;mob.forEach(p=>p.napping=false)}

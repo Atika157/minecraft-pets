@@ -38,7 +38,8 @@ pub struct Settings {
     pub worn: BTreeMap<String, u8>,
     pub size: u32,     // percent, 60 to 200
     pub theme: String, // light, dark, auto
-    pub accent: String, // berry, plum, rose, sage
+    pub page: String, // the background: "blush" or "#rrggbb"
+    pub accent: String, // buttons and panels: berry, plum, rose, sage or "#rrggbb"
     pub ground: bool,
     pub tricks: bool,
     pub sticky: bool, // they stay where you put them, and sit still
@@ -68,6 +69,7 @@ impl Default for Settings {
             worn: BTreeMap::new(),
             size: 100,
             theme: "light".into(),
+            page: "blush".into(),
             accent: "berry".into(),
             ground: false,
             tricks: true,
@@ -92,6 +94,10 @@ impl Default for Settings {
         }
     }
 }
+/// "#rrggbb", in small letters
+fn is_colour(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
 impl Settings {
     /// Nothing the settings window or a hand-edited file says can break the app.
     fn tidy(&mut self, sparks: u32) {
@@ -113,7 +119,10 @@ impl Settings {
         self.focus_min = self.focus_min.clamp(10, 90);
         self.angry_min = self.angry_min.clamp(2, 120);
         self.scrollu_min = self.scrollu_min.clamp(1, self.angry_min);
-        if !["berry", "plum", "rose", "sage"].contains(&self.accent.as_str()) {
+        if self.page != "blush" && !is_colour(&self.page) {
+            self.page = "blush".into();
+        }
+        if !["berry", "plum", "rose", "sage"].contains(&self.accent.as_str()) && !is_colour(&self.accent) {
             self.accent = "berry".into();
         }
         for t in [&mut self.bed, &mut self.wake] {
@@ -808,6 +817,22 @@ mod tests {
         l.b.change(&l.c, s);
         let again: Saved = serde_json::from_str(&serde_json::to_string(&l.b.saved).unwrap()).unwrap();
         assert_eq!(again.spots.into_iter().collect::<Vec<_>>(), [("rani".to_string(), 0.5), ("toffee".to_string(), 0.31)]);
+    }
+    #[test]
+    fn any_colour_but_only_colours() {
+        let mut l = Life::at(12, 0);
+        let mut s = l.b.saved.settings.clone();
+        (s.page, s.accent) = ("#dcf4ea".into(), "#13787f".into());
+        l.b.change(&l.c, s.clone());
+        assert_eq!((l.b.saved.settings.page.as_str(), l.b.saved.settings.accent.as_str()), ("#dcf4ea", "#13787f"));
+        for bad in ["", "#fff", "#12345g", "#ééé", "red;}", "#DCF4EA0"] {
+            (s.page, s.accent) = (bad.into(), bad.into());
+            l.b.change(&l.c, s.clone());
+            assert_eq!((l.b.saved.settings.page.as_str(), l.b.saved.settings.accent.as_str()), ("blush", "berry"), "{bad}");
+        }
+        // a file from an older version has no page yet
+        let old: Settings = serde_json::from_str(r#"{"theme":"dark","accent":"plum"}"#).unwrap();
+        assert_eq!((old.page.as_str(), old.accent.as_str()), ("blush", "plum"));
     }
     #[test]
     fn clothes_need_their_sparks() {

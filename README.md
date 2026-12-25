@@ -30,7 +30,7 @@ After that, updates are one click in Settings. Every version is on the [releases
 - See your week at a glance, and quiet the reminders for a while when you need to.
 - Pressed the wrong button? Undo takes back the last glass or stretch.
 - They hide while anything is full screen.
-- Make them bigger or smaller, and pick a light or dark theme and one of four colours, in Settings.
+- Make them bigger or smaller in Settings, and give the window your own colours: 20 ready-made themes, light and dark, or any background and button colour you mix yourself.
 - Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` (`Control + Option + D` on a Mac) logs a glass from anywhere.
 
 To know what you opened, the app looks at the name of the app in front and the title of its window. Titles are checked on your computer, then forgotten: they are never saved or sent, and private browser windows are skipped (except in Safari, which does not tell apps which windows are private). You can turn the comments off in Settings.
