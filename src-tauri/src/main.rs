@@ -426,7 +426,7 @@ fn follow_mouse(app: AppHandle) {
 }
 fn heartbeat(app: AppHandle) {
     let (mut told, mut n) = (String::new(), 0u32);
-    let mut watcher = apps::Watcher::default();
+    let (mut watcher, mut battery) = (apps::Watcher::default(), apps::Battery::default());
     loop {
         // the browser is looked at twice a second, so the pets react at once; the rest of the
         // work is done once a second, or right away when a scroll site opens or closes
@@ -454,8 +454,15 @@ fn heartbeat(app: AppHandle) {
         let c = Clock::real();
         // the pets hear what kind of thing it is, never the title
         let thing = front.and_then(|f| apps::kind(&f.exe, &f.title, seen.site.is_some()));
-        let remark = watcher.step(c.now, thing, seen.idle < brain::AWAY && !seen.full);
-        if let Some(r) = remark.filter(|_| brain(&app).saved.settings.comments) {
+        let (comments, chatty) = {
+            let s = &brain(&app).saved.settings;
+            (s.comments, s.chatty)
+        };
+        let mut remark = watcher.step(c.now, thing, seen.idle < brain::AWAY && !seen.full, chatty);
+        if comments && n % if cfg!(windows) { 5 } else { 20 } == 0 {
+            remark = battery.step(watch::power()).or(remark);
+        }
+        if let Some(r) = remark.filter(|_| comments) {
             let _ = app.emit_to("strip", "remark", r);
         }
         let (cheer, key) = {

@@ -28,6 +28,7 @@ mod os {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::{CloseHandle, POINT, RECT};
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
@@ -42,6 +43,13 @@ mod os {
         let mut p = POINT::default();
         unsafe { GetCursorPos(&mut p).ok()? };
         Some((f64::from(p.x), f64::from(p.y)))
+    }
+    /// percent, and is the charger in? None on a computer without a battery
+    pub fn power() -> Option<(u8, bool)> {
+        let mut s = SYSTEM_POWER_STATUS::default();
+        unsafe { GetSystemPowerStatus(&mut s).ok()? };
+        // 128: no battery, 255: Windows does not know
+        (s.BatteryFlag & 128 == 0 && s.BatteryLifePercent <= 100 && s.ACLineStatus <= 1).then_some((s.BatteryLifePercent, s.ACLineStatus == 1))
     }
     pub fn blind() -> Option<Blind> { None }
     pub fn ask_to_see() {}
@@ -94,6 +102,7 @@ mod os {
     use super::{Blind, Front};
     pub fn idle() -> u64 { 0 }
     pub fn mouse(_scale: f64) -> Option<(f64, f64)> { None }
+    pub fn power() -> Option<(u8, bool)> { None }
     pub fn blind() -> Option<Blind> { None }
     pub fn ask_to_see() {}
     pub fn front(_read_tabs: bool) -> Option<Front> { None }
@@ -101,4 +110,4 @@ mod os {
 
 #[cfg(target_os = "macos")]
 pub use os::settle;
-pub use os::{ask_to_see, blind, front, idle, mouse};
+pub use os::{ask_to_see, blind, front, idle, mouse, power};

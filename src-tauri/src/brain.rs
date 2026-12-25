@@ -43,7 +43,8 @@ pub struct Settings {
     pub ground: bool,
     pub tricks: bool,
     pub sticky: bool, // they stay where you put them, and sit still
-    pub comments: bool, // may they say something about what you open?
+    pub comments: bool, // may they say something about what you do?
+    pub chatty: u8, // how much: 1 sometimes, 2 often, 3 about everything
     pub autostart: bool,
     pub updates: bool, // look for a new version once a day
     pub water_min: u64,
@@ -75,6 +76,7 @@ impl Default for Settings {
             tricks: true,
             sticky: false,
             comments: true,
+            chatty: 3,
             autostart: false,
             updates: true,
             water_min: 60,
@@ -109,6 +111,7 @@ impl Settings {
         }
         self.worn.retain(|p, n| PETS.contains(&p.as_str()) && (1..=5).contains(n) && sparks >= WEAR_AT[*n as usize - 1]);
         self.size = self.size.clamp(60, 200);
+        self.chatty = self.chatty.clamp(1, 3);
         if !["light", "dark", "auto"].contains(&self.theme.as_str()) {
             self.theme = "light".into();
         }

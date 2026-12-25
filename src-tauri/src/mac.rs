@@ -54,6 +54,18 @@ pub fn mouse(scale: f64) -> Option<(f64, f64)> {
     }
 }
 
+/// percent, and is the charger in? None on a Mac without a battery
+pub fn power() -> Option<(u8, bool)> {
+    let o = std::process::Command::new("/usr/bin/pmset").args(["-g", "batt"]).output().ok()?;
+    charge(&String::from_utf8_lossy(&o.stdout))
+}
+/// "Now drawing from 'AC Power'\n -InternalBattery-0 (id=123)\t85%; charging; ..."
+fn charge(s: &str) -> Option<(u8, bool)> {
+    let (before, _) = s.lines().find(|l| l.contains("InternalBattery"))?.split_once('%')?;
+    let n = before.rsplit(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
+    Some((n, s.contains("'AC Power'")))
+}
+
 pub fn front(read_tabs: bool) -> Option<Front> {
     let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
     let pid = app.processIdentifier();
@@ -388,6 +400,13 @@ mod tests {
     use super::*;
     const D: Rect = Rect { x: 0.0, y: 0.0, w: 1512.0, h: 982.0 };
     const BAR: Rect = Rect { x: 0.0, y: 0.0, w: 1512.0, h: 33.0 };
+    #[test]
+    fn it_reads_the_battery() {
+        let s = |from: &str, rest: &str| format!("Now drawing from '{from}'\n -InternalBattery-0 (id=21889123)\t{rest}\n");
+        assert_eq!(charge(&s("AC Power", "85%; charging; 1:02 remaining present: true")), Some((85, true)));
+        assert_eq!(charge(&s("Battery Power", "9%; discharging; 0:20 remaining present: true")), Some((9, false)));
+        assert_eq!(charge("Now drawing from 'AC Power'\n"), None, "a Mac mini");
+    }
     #[test]
     fn full_screen_is_not_the_same_as_big() {
         let zoomed = Rect { x: 0.0, y: 33.0, w: 1512.0, h: 879.0 };

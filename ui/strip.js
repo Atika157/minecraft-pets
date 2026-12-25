@@ -75,16 +75,21 @@ function chatter(){if(rest){const n=Math.ceil(rest-now);if(n<=0){rest=0;hush();c
 /* ---------- comments, chats and games ---------- */
 const said=[];
 /* a line nobody has said lately, with the app's name filled in */
-function fresh(L,r={}){L=L.filter(x=>r.name||!x.includes('{app}'));const N=L.filter(x=>!said.includes(x)),x=pick(N.length?N:L);said.push(x);if(said.length>24)said.shift();return x.replace('{app}',r.name).replace('{m}',r.mins)}
+function fresh(L,r={}){L=L.filter(x=>(r.name||!x.includes('{app}'))&&(r.mins>0||!x.includes('{m}')));const N=L.filter(x=>!said.includes(x)),x=pick(N.length?N:L);said.push(x);if(said.length>150)said.shift();return x.replace('{app}',r.name).replace('{m}',r.mins).replace('{n}',r.mins)}
 const free=()=>mob.filter(p=>p!==held&&!p.pw&&!p.y&&!p.vy&&!p.eat),awake=()=>free().filter(p=>!p.napping),idle=()=>calm()&&!asking&&!rest&&!held&&!villain&&!S.quiet;
 const FUN=()=>({toffee:[GEST.toffee],rani:[GEST.rani],panda:Object.values(PLAY),foxi:Object.values(FOXY),malai:Object.values(HOPPY)});
 const trick=p=>move(p,pick(FUN()[p.id]));
-/* you opened something, or have been at it for a while */
-function remark(r){if(S&&seen&&S.reason==='bed'&&bub.hidden&&!held&&!S.quiet&&mob.length)return say(pick(mob),fresh(LATE[['write','code','design'].includes(r.kind)?'work':r.kind]||LATE.other),5);
- if(!S||!seen||!idle()||S.focus_left&&r.what==='open')return;const p=pick([awake(),free(),mob.filter(p=>p!==held&&!p.pw)].find(L=>L.length)||[]);if(!p)return;wake(p);chat=null;const T=TALK[p.id],keep=r.what==='keep';
- let k=keep?r.kind==='study'?'keepStudy':'keepWork':r.kind;if(['write','code','design'].includes(k)&&Math.random()<.5)k='work';
- say(p,fresh(T[k]||T.other,r),keep?7:5.5);nextTalk=Math.max(nextTalk,now+60);
- if(keep){awake().forEach(q=>brief(q,'party',3));hearts(p)}else if(k==='study'){brief(p,'love',3);hearts(p)}else if(k==='music')awake().forEach(q=>brief(q,'party',5));else if(k==='scroll')brief(p,'worried',3);else if(['work','game','mine','meet'].includes(k))brief(p,'party',2.4);else trick(p)}
+/* everything a pet could say about this */
+function lines(p,r){const T=TALK[p.id],k=r.kind,w=['write','code','design'].includes(k),or=(L,k)=>L[k]||(w&&L.work)||L.other;
+ switch(r.what){case'keep':return T[k==='study'?'keepStudy':'keepWork'];case'power':return POWER[k];case'hop':return HOP;case'again':return or(AGAIN,k);case'next':return or(NEXT,k);case'stay':return or(STAY,k).concat(STAY.other)}
+ /* a line made for this very app comes up more often than its share */
+ const N=NAMED[r.name];if(N&&Math.random()<.4&&N.some(x=>!said.includes(x)))return N;return[...(T[k]||[]),...(ANY[k]||[]),...(w?[...T.work,...ANY.work]:[]),...(T[k]||ANY[k]?[]:T.other.concat(ANY.other))]}
+/* you did something, or have been at it for a while */
+function remark(r){const low=r.what==='power'&&r.kind==='low';
+ if(S&&seen&&S.reason==='bed'&&bub.hidden&&!held&&!S.quiet&&mob.length)return ['open','keep','stay'].includes(r.what)||low?say(pick(mob),low?fresh(POWER.low,r):fresh(LATE[['write','code','design'].includes(r.kind)?'work':r.kind]||LATE.other),5):0;
+ if(!S||!seen||!idle()||S.focus_left&&r.what!=='keep'&&!low)return;const p=pick([awake(),free(),mob.filter(p=>p!==held&&!p.pw)].find(L=>L.length)||[]);if(!p)return;wake(p);chat=null;const k=r.kind,keep=r.what==='keep',x=fresh(lines(p,r),r);
+ say(p,x,keep?7:3+x.length*.055);nextTalk=Math.max(nextTalk,now+60);
+ if(keep){awake().forEach(q=>brief(q,'party',3));hearts(p)}else if(low||r.what==='hop')brief(p,'worried',3);else if(r.what==='next'||r.what==='stay'){if(Math.random()<.5)trick(p)}else if(k==='study'){brief(p,'love',3);hearts(p)}else if(k==='music')awake().forEach(q=>brief(q,'party',5));else if(k==='scroll')brief(p,'worried',3);else if(['work','game','mine','meet','food','plug'].includes(k))brief(p,'party',2.4);else trick(p)}
 function hello(){if(!idle())return;const p=pick(free().length?free():mob);if(!p)return;mob.forEach(wake);say(p,fresh(TALK[p.id].hello),5);awake().forEach(q=>brief(q,'party',2.4))}
 /* two of them walk up to each other and talk */
 function startChat(){const L=CHATS.filter(c=>[c[0],c[1]].every(id=>{const p=get(id);return p&&awake().includes(p)})&&!said.includes(c[2]));nextChat=now+80+Math.random()*110;if(!L.length)return;const c=pick(L),a=get(c[0]),b=get(c[1]),s=Math.sign(a.x-b.x)||1,m=lim((a.x+b.x)/2,-edge()+9,edge()-9);said.push(c[2]);chat={a,b,lines:c.slice(2),i:-1,t:now+7,s};a.to=m+s*8.5;b.to=m-s*8.5}
@@ -120,7 +125,7 @@ function state(s){const old=S;S=s;const first=!old;
  const bad=['worried','angry'].includes(s.reason);if(bad&&s.settings.scrollu_on){visit=0;if(seen&&(!villain||chase))arrive()}else if(bad&&villain&&!chase)chase=true;
  blocks.forEach((b,i)=>b.to=villain&&!chase&&i>=blocks.length-Math.min(s.eaten,Math.floor(blocks.length*.35))?-14:0)}
 function cheer(c){const old=S?S.sparks:c.before;state(c.state);const k=c.kind,L=mob.filter(p=>p!==held);if(!L.length)return;const p=who&&L.includes(who)?who:pick(L);
- if(k==='again')return say(p,'Nice try. One glass at a time.',4);if(k==='rest')return say(p,'You’re well rested already.',4);if(k==='undone')return say(p,'Okay. That one didn’t count.',4);if(k==='nothing')return;
+ if(k==='again')return say(p,'nice try. one glass at a time.',4);if(k==='rest')return say(p,'you’re already so rested. icon.',4);if(k==='undone')return say(p,'ok. we never saw that one.',4);if(k==='nothing')return;
  if(k==='focus-on')return say(p,`${c.state.settings.focus_min} minutes. We’ll only whisper.`,4);if(k==='focus-off')return say(p,'Focus stopped. That’s fine.',4);
  mob.forEach(wake);const won=PRIZES.filter(q=>q.at>c.before&&q.at<=c.state.sparks),sleepy=MOOD[S.reason]==='asleep';
  if(!sleepy){const got=POWER_AT.filter(a=>c.state.sparks>=a).length;
@@ -138,12 +143,12 @@ function villainStep(t,dt){const v=villain;if(!v)return;if(visit&&t>visit&&!chas
 
 /* ---------- toys, snacks and the picnic ---------- */
 const PLAYS={
- ball(){const c=get('toffee');if(!c)return;wake(c);c.hits=0;if(balls.length>2)world.remove(balls.shift().g);const s=c.x>0?-1:1;balls.push({g:ball(world,Math.floor(Math.random()*TOYS.length)),x:lim(c.x+s*45,-edge(),edge()),y:24,vx:-s*(14+Math.random()*16),vy:6,rot:0,end:now+90});say(c,'Throw it. I’m ready.',3)},
+ ball(){const c=get('toffee');if(!c)return;wake(c);c.hits=0;if(balls.length>2)world.remove(balls.shift().g);const s=c.x>0?-1:1;balls.push({g:ball(world,Math.floor(Math.random()*TOYS.length)),x:lim(c.x+s*45,-edge(),edge()),y:24,vx:-s*(14+Math.random()*16),vy:6,rot:0,end:now+90});say(c,'throw it. i was born ready.',3)},
  nap(){const c=get('toffee');if(!c||c.y)return;if(c.napping)return wake(c);c.napping=true;c.wakeAt=now+600;c.mv=null;c.to=c.x;c.nap=Math.floor(Math.random()*3);feel(c);say(c,'Just five minutes. Or five hours.',4)},
  feed(){const p=get('panda');if(!p)return;wake(p);if(foods.length>3)world.remove(foods.shift().g);const k=Math.floor(Math.random()*2),g=stalk(world,k,4);g.scale.setScalar(.85);foods.push({g,k,x:lim(p.x+(Math.random()<.5?-1:1)*(12+Math.random()*16),-edge(),edge()),y:26,vy:0,tip:0})},
- fox(){const p=get('foxi');if(!p)return;const k=pick(['dive','listen','dig','zoom']);move(p,FOXY[k]);say(p,{dive:'Something moved!',listen:'Shh. I hear something.',dig:'Shall I hide this for later?',zoom:'Zoomies!'}[k],3.5)},
- basket(){const p=get('malai');if(!p)return;if(picnicG)return endPicnic();picnicG=G(world);const g=picnic(picnicG);g.visible=true;picnicG.scale.setScalar(.8);picnicG.x=lim(p.x-4,-WW/2+11,WW/2-11);picnicG.position.set(picnicG.x,1.2,-1);picnicEnd=now+180;p.to=picnicG.x+4.2;say(p,'It’s picnic weather today!',4)},
- fly(){const p=get('rani');if(!p||p.y)return;p.flyTo=Math.min(innerHeight/unit*.6,70);p.to=-Math.sign(p.x||1)*edge()*.8;p.wait=9;p.lap=now+9;say(p,'One lap, then work.',3)},
+ fox(){const p=get('foxi');if(!p)return;const k=pick(['dive','listen','dig','zoom']);move(p,FOXY[k]);say(p,{dive:'something moved!',listen:'shh. i hear lore.',dig:'hiding this for later.',zoom:'zoomies. no notes.'}[k],3.5)},
+ basket(){const p=get('malai');if(!p)return;if(picnicG)return endPicnic();picnicG=G(world);const g=picnic(picnicG);g.visible=true;picnicG.scale.setScalar(.8);picnicG.x=lim(p.x-4,-WW/2+11,WW/2-11);picnicG.position.set(picnicG.x,1.2,-1);picnicEnd=now+180;p.to=picnicG.x+4.2;say(p,'picnic!! everybody sit!',4)},
+ fly(){const p=get('rani');if(!p||p.y)return;p.flyTo=Math.min(innerHeight/unit*.6,70);p.to=-Math.sign(p.x||1)*edge()*.8;p.wait=9;p.lap=now+9;say(p,'one lap, then work.',3)},
  look(){startRest()},
  /* a short visit, only to say hello */
  scrollu(){if(villain)return;mob.forEach(wake);arrive();visit=now+9;mob.forEach(p=>brief(p,'worried',8));talk(pick(mob),'worried',5)},
@@ -213,7 +218,7 @@ let last=0,gap=0,timer=0,frame=0;const next=()=>{clearTimeout(timer);cancelAnima
 /* somebody touched them: do not wait for the next slow picture */
 const hurry=()=>{if(gap){gap=0;next()}};
 function loop(ms){next();if(!seen||!S)return;const dt=Math.min(.06,(ms-last)/1000);last=ms;now=ms/1000;const busy=step(now,dt);gap=busy?0:resting?250:MOOD[S.reason]==='asleep'?50:33;if(Math.floor(ms/120)!==loop.k){loop.k=Math.floor(ms/120);tellHits()}}
-on('state',s=>{const r=S&&S.reason;state(s);if(r!==s.reason)hurry()});on('cheer',c=>{cheer(c);hurry()});on('play',w=>{hurry();const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'Shh. It’s bedtime.':'Not now. Close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
+on('state',s=>{const r=S&&S.reason;state(s);if(r!==s.reason)hurry()});on('cheer',c=>{cheer(c);hurry()});on('play',w=>{hurry();const [k,...a]=w.split(':');if(k!=='look'&&!calm()&&k!=='power')return say(pick(mob),S.reason==='bed'?'shh. it’s bedtime.':'not now. close that first.',4);if(PLAYS[k])PLAYS[k](a.join(':'))});
 on('mouse',([x,y])=>{if(!held){mouse={x:(x-innerWidth/2)/unit,y:0,my:(innerHeight-y)/unit-floor};mouseT=now;if(mouse.my<40&&mob.some(p=>Math.abs(p.x-mouse.x)<30)){alive=now;hurry()}}});on('remark',r=>{remark(r);hurry()});on('seen',v=>{seen=v;if(v){sent='';drawn='';hurry()}});
 addEventListener('resize',()=>{if(S){resettle();drawn=''}});
 call('get_state').then(s=>{if(s){state(s);requestAnimationFrame(loop)}});

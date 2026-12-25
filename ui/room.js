@@ -161,6 +161,7 @@ const DYES={page:[['Blush','blush'],['Rose','#fde3ec'],['Peach','#fee9dc'],['But
 /* what a look really turns into, for the little pictures; the default is only written in room.css */
 const swatch=q=>{const d=darkFor(q.theme),v=coloursFor(q),p=d?['#1f1218','#26161e','#2d1b24','#442b37']:['#f8eeed','#f5e8e8','#fffaf9','#efdbde'];return`--p:${v.bg||p[0]};--s:${v.side||p[1]};--q:${v.card||p[2]};--l:${v.line||p[3]};--x:${v.a1||'#8a1c4a'};--y:${v.a2||'#64173c'}`};
 put('#themes',THEMES.map((q,i)=>`<button data-i="${i}" style="${swatch(q)}"><i><u></u></i>${q.name}</button>`).join(''));
+$('#chatty').onclick=e=>{const b=e.target.closest('button');if(b){save({chatty:+b.dataset.v});forms()}};
 let lookT=0;const wear=n=>{setLook(n);Object.assign(S.settings,look);clearTimeout(lookT);lookT=setTimeout(()=>{lookT=0;save({...look})},200);dyes()};
 $('#themes').onclick=e=>{const b=e.target.closest('button');if(b){const {theme,page,accent}=THEMES[b.dataset.i];wear({theme,page,accent})}};
 $('#theme').onclick=e=>{const b=e.target.closest('button');if(b)wear({theme:b.dataset.v})};
@@ -181,7 +182,7 @@ function dyes(){const dark=isDark();$$('#themes button').forEach((b,i)=>{const q
   if(document.activeElement!==I('x'))I('x').value=hexOf(v)}}
 $('#sites').onclick=e=>{const b=e.target.closest('button');if(b)save({sites:S.settings.sites.filter(s=>s!==b.dataset.s)})};
 $('#add').onsubmit=e=>{e.preventDefault();const v=$('#site').value.trim();$('#site').value='';if(v&&!S.settings.sites.includes(v.toLowerCase()))save({sites:[...S.settings.sites,v]})};
-function forms(){const s=S.settings;$('#size').value=s.size;$('#sizeN').textContent=s.size+'%';$('#less').disabled=s.size<=60;$('#more').disabled=s.size>=200;dyes();
+function forms(){const s=S.settings;$('#size').value=s.size;$('#sizeN').textContent=s.size+'%';$('#less').disabled=s.size<=60;$('#more').disabled=s.size>=200;dyes();$$('#chatty button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===(s.chatty||3)));$('#howmuch').hidden=!s.comments;
  $$('[data-n][data-o]').forEach(x=>{const v=s[x.dataset.n],L=[...new Set([...x.dataset.o.split(',').map(Number),v])].sort((a,b)=>a-b);put(x,L.map(n=>`<option value="${n}">${n} ${n===1?x.dataset.u.slice(0,-1):x.dataset.u}</option>`).join(''));if(document.activeElement!==x||+x.value!==v)x.value=v});
  $$('[data-b]').forEach(x=>x.checked=s[x.dataset.b]);$$('[data-t]').forEach(x=>{if(document.activeElement!==x)x.value=s[x.dataset.t].map(two).join(':')});
  const k=s.sites.join();if($('#sites').dataset.k!==k){$('#sites').dataset.k=k;$('#sites').replaceChildren(...s.sites.map(n=>{const b=document.createElement('button');b.dataset.s=n;b.textContent=n;b.insertAdjacentHTML('beforeend',icon('x'));b.setAttribute('aria-label','Stop counting '+n);return b}))}}

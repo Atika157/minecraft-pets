@@ -21,7 +21,7 @@ After that, updates are one click in Settings. Every version is on the [releases
 4. To let Scrollu notice scrolling, open the **Scrollu** page in the app and choose **Allow**. Your Mac then asks for permission. It may ask again after an update.
 
 - They remind you to drink water, rest your eyes, stretch and go to bed. One click answers them.
-- They notice what you open and say something about it. They praise you while you study, cheer you on while you work, and leave you in peace during focus time.
+- They have something to say about nearly everything you do: the app you open, another video or song, coming back for the third time, too many tabs, the charger. They praise you while you study, cheer you on while you work, and leave you in peace during focus time. Choose how much they say in Settings: sometimes, often or everything.
 - Stroke them with the mouse, double-click for a trick, or move the mouse near the ground and they chase it. They chat with each other and ask you to play.
 - Drag a pet anywhere along the ground. Choose **Stay where I put them** in the right-click menu and it keeps that place, also after a restart.
 - Open a scroll site and the pets are sad at once. When you scroll too long, Scrollu the scroll monster turns up. After 7 minutes the pets get angry. Close the site and they chase Scrollu away. Scrollu has a page of its own, where you choose when it comes and which sites feed it.
@@ -33,7 +33,7 @@ After that, updates are one click in Settings. Every version is on the [releases
 - Make them bigger or smaller in Settings, and give the window your own colours: 20 ready-made themes, light and dark, or any background and button colour you mix yourself.
 - Pat them, pick them up, throw them, or right-click for the menu. `Ctrl + Alt + D` (`Control + Option + D` on a Mac) logs a glass from anywhere.
 
-To know what you opened, the app looks at the name of the app in front and the title of its window. Titles are checked on your computer, then forgotten: they are never saved or sent, and private browser windows are skipped (except in Safari, which does not tell apps which windows are private). You can turn the comments off in Settings.
+To know what you opened, the app looks at the name of the app in front and the title of its window. They never see what you type or read. Titles are checked on your computer, then forgotten: they are never saved or sent, and private browser windows are skipped (except in Safari, which does not tell apps which windows are private). You can turn the comments off in Settings.
 
 Everything is saved in one file on your computer. The app only goes online to look for updates on GitHub, and you can turn that off in Settings.
 

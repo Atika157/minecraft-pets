@@ -1,66 +1,146 @@
 'use strict';
-/* What the pets say when you open something, while you study or work, when you play with them,
-   and to each other. {app} becomes the app's name. Shared by Windows and Mac. */
+/* What the pets say about whatever you are doing, when you play with them, and to each other.
+   They text like it is the end of 2026: lowercase, short, deadpan, kind. Slang ages fast, so it is
+   all in this file. Left out on purpose: words that rate looks or insult people, and the ones that
+   are already embarrassing (skibidi, slay, bussin, it's giving).
+   {app} is the app's name, {m} minutes or percent, {n} how many times. The same on Windows and Mac. */
 const TALK={
 toffee:{
- study:['Studying? I’m impressed. Don’t tell anyone.','Smart human. I chose well.','I’ll guard the notes. By sitting on them.'],
- keepStudy:['{m} minutes of studying. Even I stayed awake.','{m} minutes! Your brain is purring.','Look at you go. I’m proud. Quietly.'],
- work:['Work time. You’ve got this.','{app}? Show it who’s boss.','Start small. One paw, then the next.'],
- keepWork:['{m} minutes in. Don’t stop now.','Steady, like a cat on a fence.','You’re doing it. Keep going.'],
- write:['Write one line. Then another.','May I walk on the keyboard? I’ll help.'],code:['Bugs? I catch those.','Let me push a key. Just one.'],design:['Add a cat. Trust me.'],
- ask:['Ask it who the best cat is.'],mail:['Anything from the fish shop?'],chat:['Say hi from me.'],meet:['I will walk past the camera.'],video:['Is it birds? Please be birds.'],music:['This one makes my tail move.'],
- game:['I bat things too. It’s a sport.'],mine:['Hey, that place looks like us!'],files:['So many boxes. Can I sit in one?'],photos:['Where are the ones of me?'],shop:['Buy the box. Any box.'],
- browse:['Ooh, where are we going?'],scroll:['Five minutes. I’m counting.'],other:['What’s this? Let me sniff it.'],
- hello:['Oh. You’re back. I didn’t miss you. Much.'],pet:['Prrrrr.','Lower. Left. Yes.'],poke:['Excuse me.','I will bite. Softly.'],chase:['The arrow! Mine!','Got it! …no.']},
+ study:["studying?? who are you. i’m obsessed.","i’ll guard the notes. by sitting on them.","academic weapon. i’m just the weapon’s cat."],
+ keepStudy:["{m} minutes of studying. even i stayed awake.","{m} min locked in. your brain is purring.","{m} minutes. i’m proud. don’t screenshot this."],
+ work:["born to nap, forced to watch you work.","{app}? ok employee of the month.","one paw, then the next. you got this."],
+ keepWork:["{m} minutes locked in. respectfully, wow.","{m} min of pure focus. aura +1000.","{m} minutes in and still eating. unreal."],
+ write:["may i walk on the keyboard. it’s called collaborating."],code:["bugs? i eat those."],design:["add a cat. trust the process."],
+ ask:["ask it who the best cat is. i’ll wait."],mail:["if it’s not the fish shop i don’t care."],chat:["say hi from me. or don’t. whatever."],meet:["i will be walking past the camera. it’s in my contract."],
+ video:["please be birds. please be birds."],music:["my tail has never moved like this before."],game:["i knock things off tables. same skill set."],mine:["hey that’s literally where i’m from."],
+ files:["so many folders. can i sit in one."],photos:["cute. where are the ones of me."],shop:["get the box. any box."],browse:["ooh where are we going."],search:["i also have questions. mostly about tuna."],
+ newtab:["empty tab. empty head. same."],scroll:["i’m timing this. i don’t even own a clock."],other:["what’s this. let me sniff it."],
+ hello:["oh you’re back. i didn’t miss you. much.","you were gone 5 business years."],pet:["prrrr. tell no one.","lower. left. yes. elite."],poke:["excuse me??","one more and i’m logging off."],chase:["the arrow. it’s mine. it’s always been mine.","got it! …no."]},
 rani:{
- study:['A wise bee studies before noon. Or after.','Knowledge is honey. Collect it.','The queen is proud of her scholar.'],
- keepStudy:['{m} minutes! The whole hive is clapping.','Such focus. You’d make a fine bee.','{m} minutes. I name you Royal Scholar.'],
- work:['To work! The hive believes in you.','One flower at a time. Begin.','{app} awaits its queen. That’s you.'],
- keepWork:['{m} minutes. Busy as a bee!','The honey is getting closer.','Splendid. Carry on, my dear.'],
- write:['Write it like a royal letter.'],code:['Make it buzz.','Tiny legs, big plans.'],design:['More gold, please.'],
- ask:['Ask it about bees.'],mail:['Royal post! Open it.'],chat:['Give them my regards. Bzz.'],meet:['Sit up straight. Crown on.'],video:['A royal film! I’ll take the front row.'],music:['Bzz bzz. I know this one.'],
- game:['Win it for the hive!'],mine:['Look for bees. Be kind to them.'],files:['A tidy hive is a happy hive.'],photos:['My best side is every side.'],shop:['Something golden, perhaps?'],
- browse:['Fly on. I’ll follow.'],scroll:['A short visit. Then back to the flowers.'],other:['Something new! The queen is curious.'],
- hello:['You return! The court may begin.'],pet:['Mind the crown.','Yes, yes. Adore me.'],poke:['One does not poke a queen.','Bzz! Rude.'],chase:['Halt, little arrow!','A race? I accept.']},
+ study:["knowledge is honey and you’re about to be rich.","the queen loves a scholar. main character behaviour.","smart AND gorgeous? save some for the hive."],
+ keepStudy:["{m} minutes! the whole hive is on its feet.","{m} minutes. i hereby name you royal scholar.","{m} min. you ate and left no pollen."],
+ work:["to work, bestie. the empire won’t build itself.","{app} awaits its queen. that’s you btw.","ceo of getting it done."],
+ keepWork:["{m} minutes. busy as a bee and twice as iconic.","{m} min in. the honey is loading.","{m} minutes. a gold star. an actual gold one."],
+ write:["write it like a royal decree. they’ll cope."],code:["make it buzz. that’s my only note."],design:["more gold. no, more."],
+ ask:["ask it about bees. see if it’s worthy."],mail:["royal mail. open it dramatically."],chat:["give them my regards. bzz."],meet:["crown on. camera on. let’s go."],
+ video:["a royal screening. front row, obviously."],music:["this song is so bee-coded."],game:["win it for the hive or don’t come home."],mine:["be nice to the bees in there. they’re family."],
+ files:["a tidy hive is a rich hive."],photos:["every side is my good side. relatable?"],shop:["treat yourself. it’s just bee maths."],browse:["fly on. i’ll supervise."],search:["let the peasants of the internet answer."],
+ newtab:["a fresh page. a new era."],scroll:["a short royal visit. SHORT."],other:["new app unlocked. the queen is intrigued."],
+ hello:["you return! the lore continues.","finally. the court was getting mid."],pet:["mind the crown.","yes yes. adore me. it’s healthy."],poke:["one does not poke a queen.","bzz. rude. blocked."],chase:["halt, little arrow!","a race? you’re cooked."]},
 panda:{
- study:['Studying makes snacks taste better.','You read, I chew. Good team.','Big brain time. And snack time.'],
- keepStudy:['{m} minutes! That’s ten sugarcanes long.','So clever. Have a snack.','{m} minutes. You’ve earned a big hug.'],
- work:['Work now, snacks soon.','You can do it. I’ll sit here and believe.','Slow is fine. I’m slow. Look at me.'],
- keepWork:['{m} minutes. You’re stronger than bamboo.','Still going? Wow. I’d be asleep.','Nearly there. I can smell lunch.'],
- write:['Write about food.'],code:['Is there a snack function?'],design:['Make it round. Round is good.'],
- ask:['Ask it what’s for lunch.'],mail:['Is it a food delivery?'],chat:['Tell them I said yum.'],meet:['I’ll be quiet. *crunch*'],video:['Movie? I’ll get the sugarcane.'],music:['My tummy is dancing.'],
- game:['I’ll cheer. From down here.'],mine:['Can we farm sugarcane?'],files:['Which folder has the food?'],photos:['Any of lunch?'],shop:['Snacks go in the cart first.'],
- browse:['Let’s look for recipes.'],scroll:['Careful. Scrollu likes that place.'],other:['Can I eat it?'],
- hello:['You’re back! Did you bring food?'],pet:['Mmm. Tummy too, please.','So cosy.'],poke:['Boing.','That’s my snack tummy.'],chase:['Is that arrow… edible?','Wait for me!']},
+ study:["you study i snack. dream team.","big brain time. also snack time.","studymaxxing. i’m snackmaxxing."],
+ keepStudy:["{m} minutes! that’s like ten sugarcanes.","{m} min. so smart. have a biscuit.","{m} minutes. come here. hug. now."],
+ work:["work now, snacks soon. pinky promise.","i’ll sit here and believe in you. it’s cardio.","slow is fine. look at me. thriving."],
+ keepWork:["{m} minutes?? i’d be asleep. twice.","{m} min in. stronger than bamboo fr.","{m} minutes. i can smell lunch from here."],
+ write:["write about food. critics will love it."],code:["is there a snack function. asking for me."],design:["make it round. round is elite."],
+ ask:["ask it what’s for lunch."],mail:["is it a delivery. is it food. is it food delivery."],chat:["tell them i said yum."],meet:["i’ll be so quiet. *crunch* sorry."],
+ video:["movie? i’ll get the sugarcane."],music:["my tummy knows the choreography."],game:["i’m cheering. from down here. lying down."],mine:["can we farm sugarcane. it’s urgent."],
+ files:["which folder has the food."],photos:["any of lunch? no? ok."],shop:["snacks go in the cart first. that’s the law."],browse:["let’s look up recipes. for research."],search:["search 'snacks near me'. go on."],
+ newtab:["blank. like my plate. sad."],scroll:["careful. scrollu lives there rent free."],other:["is it edible though."],
+ hello:["you’re back! did you bring food?","i saved you a snack. then i ate it."],pet:["mmm. tummy too pls.","so cosy i might cry."],poke:["boing.","that’s my snack storage??"],chase:["is that arrow… edible?","wait for me. i’m built for comfort."]},
 foxi:{
- study:['Good. Knowledge is part of the plan.','Study now. Outsmart everyone later.','I saw you open that. Clever move.'],
- keepStudy:['{m} minutes. The plan is working.','{m} minutes. You’re getting dangerous.','Sharp as a fox. I would know.'],
- work:['Step one: begin. Step two: win.','I believe in you. That’s classified.','{app}. Excellent choice, partner.'],
- keepWork:['{m} minutes. They never saw you coming.','Right on schedule.','Keep going. I’ve cleared the path.'],
- write:['Leave out the secret parts.'],code:['I left no footprints. You left a bug.','Clever paws.'],design:['Hide a fox in it.'],
- ask:['Ask it what I’m thinking. It can’t.'],mail:['Secret messages. Finally.'],chat:['Tell them nothing.'],meet:['Nod slowly. Look mysterious.'],video:['I already know the ending.'],music:['Stealth music. Nice.'],
- game:['Go left. Trust me.'],mine:['Dig carefully. I hid something.'],files:['I may have buried something here.'],photos:['Evidence. Interesting.'],shop:['Wait for the sale.'],
- browse:['I’ll cover your tracks.'],scroll:['It’s a trap. Be quick.'],other:['Hm. I didn’t see that coming.'],
- hello:['You’re back. As I predicted.'],pet:['…Don’t stop.','Nobody saw this.'],poke:['I saw that coming.','Careful. I know things.'],chase:['It moved!','Now I pounce!']},
+ study:["good. knowledge is part of the plan.","study now, outsmart everyone later.","villain arc but it’s just good grades."],
+ keepStudy:["{m} minutes. the plan is working.","{m} min. you’re getting dangerous.","{m} minutes locked in. they’re not ready."],
+ work:["step one: begin. step two: win.","i believe in you. that’s classified.","{app}. a bold opening move."],
+ keepWork:["{m} minutes. they never saw you coming.","{m} min in. right on schedule.","{m} minutes. quiet grind. loud results."],
+ write:["leave out the secret parts."],code:["i left no footprints. you left a bug."],design:["hide a tiny fox in it. easter egg."],
+ ask:["ask it what i’m thinking. it can’t."],mail:["secret messages. finally."],chat:["tell them nothing. screenshot everything."],meet:["nod slowly. mysterious aura unlocked."],
+ video:["i already know the ending. i won’t say it. i want to."],music:["stealth playlist. tuff."],game:["go left. trust me. i’ve seen things."],mine:["dig carefully. i hid something."],
+ files:["i may have buried something in here."],photos:["evidence. interesting."],shop:["wait for the sale. patience is a weapon."],browse:["i’ll keep watch. go."],search:["i knew the answer. i was waiting."],
+ newtab:["a clean trail. nice."],scroll:["it’s a trap. in and out. thirty seconds."],other:["hm. plot twist."],
+ hello:["you’re back. as i predicted.","and we’re back. the lore deepens."],pet:["…don’t stop.","nobody saw this. nobody."],poke:["saw that coming.","careful. i know things."],chase:["it moved. it MOVED.","now i pounce."]},
 malai:{
- study:['Yay, studying! I’ll hold the pencil!','You’re so clever! Hop hop!','Every page grows a flower!'],
- keepStudy:['{m} minutes! Binky for you!','{m} whole minutes! I’m so proud!','Your brain is blooming!'],
- work:['You can do it! I’ll cheer!','Hop to it! One little hop first.','{app}! Let’s make something nice!'],
- keepWork:['{m} minutes! Go, go, go!','Look how far you’ve hopped!','Nearly picnic time. Keep going!'],
- write:['Ooh, a story? Is there a rabbit?'],code:['Hop over the bugs!'],design:['Pink! Use pink!'],
- ask:['Ask it for carrot facts!'],mail:['A letter! Is it an invitation?'],chat:['Invite them to the picnic!'],meet:['Wave! Wave with me!'],video:['Move over, I can’t see!'],music:['Ears up, let’s dance!'],
- game:['You’ll win! I know it!'],mine:['Plant carrots! So many carrots!'],files:['Tidy burrow, happy bunny.'],photos:['Aww! Look at that one!'],shop:['Do they have baskets?'],
- browse:['An adventure!'],scroll:['Just a tiny hop, then back!'],other:['Ooh! What does it do?'],
- hello:['You’re back! You’re back! You’re back!'],pet:['Hee hee! More!','My ears are happy.'],poke:['Eek! Tickles!','Boop you too!'],chase:['Wait, little arrow!','Tag! You’re it!']}};
+ study:["omg studying!! i’ll hold the pencil!","you’re so clever it’s actually unfair!","every page grows a flower. i don’t make the rules!"],
+ keepStudy:["{m} minutes!! binky for you!","{m} WHOLE minutes!! crying. so proud.","{m} min! your brain is blooming!"],
+ work:["you got this!! i’m being so loud about it!","one tiny hop first. then the rest!","{app}!! let’s make something cute!"],
+ keepWork:["{m} minutes!! go go GO!","{m} min!! look how far you hopped!","{m} minutes! picnic after? you earned it!"],
+ write:["ooh a story? is there a rabbit in it?"],code:["hop over the bugs! hop!"],design:["pink. PINK. i’m begging."],
+ ask:["ask it for carrot facts!!"],mail:["a letter!! is it an invitation?"],chat:["tell them they’re invited to the picnic!"],meet:["wave!! wave with me!"],
+ video:["scoot over i can’t see!"],music:["ears up!! this is our song now!"],game:["you’re gonna win i can feel it!"],mine:["plant carrots!! so many carrots!"],
+ files:["tidy burrow, tidy mind!"],photos:["aww STOP look at that one!"],shop:["do they have baskets?? asking for a friend!"],browse:["side quest!! i’m in!"],search:["ooh i love learning things!"],
+ newtab:["a new tab!! anything could happen!"],scroll:["one tiny hop, then right back ok!"],other:["ooh what does it do!"],
+ hello:["you’re back you’re back YOU’RE BACK!","i counted every second! i can only count to four!"],pet:["hee hee more!","my ears are so happy rn!"],poke:["eek! tickles!","boop you too!!"],chase:["wait little arrow!","tag! you’re it!"]}};
+
+/* any of them can say these */
+const ANY={
+ study:["ok academic comeback. we see you.","lock in. i’ll be quiet. mostly.","canon event: you actually open the notes.","people who study with a pet are 73% cooler, according to a study i just made up.","future you just sent a thank you text.","brain gains loading…","romanticise it. tea. good light. notes.","ngl this is so attractive of you. academically."],
+ work:["lock in era.","born to frolic, forced to {app}.","let them cook.","ok we’re so back.","gold star behaviour already.","how it feels to open {app} voluntarily: heroic.","please stop asking santa for an awesome worker. you’re taken.","main character at their desk. cinematic."],
+ write:["one line. then another. that’s the whole trick.","ok author. drop the first sentence.","the draft can be bad. drafts are supposed to be a mess.","your keyboard is about to be so loud.","write now, delete dramatically later."],
+ code:["it works on my machine. i don’t have a machine.","one semicolon and we’re all cooked.","hacker voice: i’m in.","delulu is thinking it’ll run first try. run it.","may your errors be on line one.","touch code now, touch grass after."],
+ design:["ok visionary.","that spacing? chef’s kiss.","make the logo bigger. sorry. i had to.","the taste is tasting.","this is going on the fridge.","final_final_v3 energy."],
+ ask:["asking the robot instead of me? ok. noted.","say please. just in case.","two brains. one is mine. you have three.","be nice to it. it’s never had a snack.","check its homework though. fr."],
+ mail:["inbox. the final boss.","born to write 'xoxo', forced to write 'kind regards'.","reply all is a jump scare.","'per my last email' is crazy work. use it.","in and out. twenty minute adventure."],
+ chat:["ooh who are we texting.","spill. actually don’t. ok do.","is it the group chat. what’s the lore.","reply now or you’ll 'forget' for three days.","double texting is brave and i support it.","typing… typing… the suspense."],
+ meet:["check your mic. check it again.","you’re on mute. probably. just in case.","this could’ve been a text.","camera face: activated."],
+ video:["one episode. sure. i’ve heard that one before.","ooh what are we watching.","snacks? before we press play? hello?","this is self care. i looked it up.","volume up, i’ve got tiny ears."],
+ music:["aux cord privileges: granted.","ok this goes hard.","this song just added 500 aura.","main character walk music.","nobody talk. it’s the good part.","the playlist ate."],
+ game:["one more game (it will not be one).","lock in. this is our championship.","if we lose it’s lag.","gg in advance.","tell them you’ve got a coach. it’s me."],
+ mine:["we’re going home!!","no digging straight down. we talked about this.","build me a house. a small one. with a pool.","creeper behind you. jk. …unless?"],
+ files:["looking for something? same. always.","new folder (7) is a cry for help.","rename that file. future you is begging.","the downloads folder has lore."],
+ photos:["ok photo dump incoming.","this one. post this one.","the camera roll is a museum.","core memory located."],
+ shop:["add to cart is free. that’s just facts.","if it’s on sale you’re basically earning money.","do we need it? no. next question.","just looking (famous last words).","some bills are non-negotiable. this isn’t one. probably."],
+ browse:["side quest unlocked.","ooh what’s this.","tab number 47. no judgement.","down the rabbit hole we go.","i’m just here for the plot.","new page who dis."],
+ search:["ooh what are we looking up.","good question honestly.","the search bar knows too much.","don’t click page two. nobody comes back.","detective era."],
+ news:["reading the news voluntarily? grown.","one article. then something with puppies.","staying informed. respect.","if it gets heavy come pet me."],
+ sport:["who are we supporting. quick. i need to be loud.","i don’t know the rules but i’m stressed.","the aura in this stadium."],
+ maps:["are we going somewhere? can i come?","touching grass, but planned.","window seat. called it.","adventure era loading."],
+ food:["ooh. order. extra. for me.","this is the most important tab you’ll open today.","cooking is brave. ordering is wise.","get the fries. always the fries."],
+ newtab:["a new tab. the possibilities.","you forgot what you were gonna search, didn’t you.","fresh start.","go on. i’m watching."],
+ task:["ooh who are we ending.","someone’s using too much memory. it’s not me. (it might be me.)","end task is so cold. i respect it."],
+ settings:["changing settings like it’s a new era.","please don’t touch the pet settings. please.","did we break it or are we fixing it.","dark mode. obviously."],
+ shot:["screenshot? for the evidence. smart.","did you get my good side.","saving receipts. noted."],
+ scroll:["just five minutes. (narrator: it was not.)","ok but we close it after this one.","the algorithm has been waiting for you.","one reel. ONE."],
+ other:["ooh a new one. what does it do.","never seen this before. plot twist.","ok mysterious.","adding this to the lore.","i have no idea what this is and i support it."]};
+
+/* one app at a time */
+const NAMED={
+ "WhatsApp":["47 unread. they miss you. or it’s one group.","voice note over 2 minutes? that’s a podcast."],"Gmail":["9,000 unread is a personality trait.","gmail. deep breath. ok go."],"Discord":["discord open. productivity left the chat.","someone’s in the vc. go go."],
+ "Slack":["*knock knock knock* that sound lives in my dreams."],"Teams":["teams. my condolences."],"Zoom":["pyjamas below the desk. elite."],"Google Meet":["is your camera off. double check."],
+ "YouTube":["here for a tutorial, leaving with a 2 hour documentary.","skip ad. skip ad. SKIP AD."],"Netflix":["45 minutes choosing, 10 minutes watching. classic.","'are you still watching' is so judgy."],"Spotify":["your wrapped is taking notes.","ok dj."],"Twitch":["chat, is this real?"],
+ "Word":["word moved one picture and the whole page left.","ctrl s. ctrl s. ctrl s."],"Excel":["excel?? someone’s getting promoted.","=SUM(you, being iconic)"],"PowerPoint":["no star wipe. be strong.","slide one: a photo of me."],"Google Docs":["the little cursor is waiting. no pressure.","'last edit was seconds ago'. comforting."],"Google Sheets":["the cells are celling."],
+ "Notion":["making the to-do list prettier is NOT doing it. it’s cute though."],"your calendar":["future plans? in this economy?"],"LinkedIn":["'thrilled to announce' in 3, 2, 1…","i’m humbled and honoured to be a taskbar pet."],
+ "VS Code":["vs code. dark mode. hoodie up.","47 extensions and still one bug."],"GitHub":["commit message: 'fixed stuff'. poetry.","push it. push it real good."],"Stack Overflow":["the elders will know."],"LeetCode":["leetcode for fun? be honest."],"the terminal":["black screen, scary text. so cool of you."],
+ "ChatGPT":["it said 'great question!' to everyone btw."],"Claude":["oh i know that one. it wrote my jokes."],"Canva":["canva? ok creative director."],"Figma":["auto layout era."],"Photoshop":["layer 47 copy copy. we’ve all been there."],"Paint":["paint. a classic. an artist’s choice."],"CapCut":["the edit is about to go crazy."],
+ "Pinterest":["pinning a life we WILL be living.","moodboard first, reality later."],"Duolingo":["the owl. don’t make eye contact."],"Wikipedia":["here for one fact, leaving with forty."],"Quizlet":["flashcards. academic weapon confirmed."],"Google Classroom":["due tonight at 11:59. it’s fine. we’re fine."],
+ "Amazon":["it’ll arrive and you’ll go 'when did i order this'."],"Daraz":["free shipping if you add one more. they always win."],"Shein":["haul incoming."],"Calculator":["maths? voluntarily? are you ok."],"Minecraft":["bring me back a flower."],"Steam":["200 games. plays the same one."],"foodpanda":["a panda brings FOOD? goals."],"Settings":["turning it off and on again. a professional."]};
+
+/* another video, song or page in the same place */
+const NEXT={
+ video:["another one? i’m seated.","ok the last one ate. this one better too.","'one more' count: lost it.","autoplay got you. it gets everyone.","new video. same blanket."],
+ music:["ooh new song. approved.","skip rate: humble.","ok THIS one.","the queue is queueing."],
+ study:["new page! look at you go.","next chapter. literally.","still learning. still iconic.","turning pages like it’s nothing."],
+ write:["new doc? the author is on a roll.","chapter two."],code:["different file. same energy.","found the bug yet? no rush. (rush.)"],design:["another one? the portfolio is portfolio-ing."],
+ shop:["ooh that one’s cute too.","comparing prices. grown behaviour.","put it in the cart. just to look at it there.","the cart is getting heavy bestie."],
+ search:["still looking? we’ll find it.","new question just dropped.","reworded it. smart."],
+ news:["another article. so informed."],files:["different folder. the hunt continues."],photos:["ooh next one. swipe swipe.","saving that one."],maps:["ooh or there. let’s go there."],food:["ooh. that one. get that one."],work:["next task? unstoppable."],
+ other:["ooh new page.","and we’re somewhere else now.","click click click. love the pace.","plot development.","where are we now.","i’m following. barely."]};
+/* still there after a while */
+const STAY={
+ study:["still here. still smart.","you, the notes, me. perfect trio."],work:["still locked in. i’m taking notes.","quiet focus. loud aura.","shoulders down. jaw loose. ok continue."],
+ write:["the words are wording.","is it good? it’s good. keep going."],code:["you’ve stared at that line for a while. blink.","explain it to me. i’m the duck now."],design:["ok but it was already pretty two versions ago."],
+ video:["{m} minutes in. what did i miss.","who’s that. why’s he sad. what’s happening.","blink. your eyes will thank you."],music:["{m} minutes of vibes. no skips.","this playlist is carrying your whole day."],
+ game:["{m} minutes. 'one more game' huh.","are we winning? just nod.","sit up. gamer posture is a myth we can end."],mine:["{m} minutes and we still live in a dirt house.","is it night in there too?"],
+ chat:["{m} minutes of chatting. so what’s the tea.","still texting? this is a novel now.","what are they saying. what are you saying."],ask:["you and the robot are getting close."],mail:["still in the inbox? come back to us."],
+ shop:["{m} minutes and nothing in the cart? growth.","close it, sleep on it, buy it tomorrow. science."],browse:["{m} minutes here. must be good.","still reading? i’m invested too."],scroll:["you said one. i remember everything."],
+ other:["{m} minutes here. cosy.","still going? ok legend.","just checking in. you look great.","sip of water? no reason. just love you.","how we doing. thumbs up? thumbs up."]};
+/* back again */
+const AGAIN={mail:["checking it again? it’s been a minute. literally.","{n} times. they haven’t replied. breathe."],chat:["back in the chat. {n} times now. who IS it.","they text back yet?"],scroll:["{n} times. we need to talk."],
+ other:["{app} again? visit number {n}. it’s getting serious.","back so soon. {n} times now.","{n} times in ten minutes. do you live here?","we were JUST here."]};
+/* a lot at once */
+const HOP=["{n} things in one minute. are you ok. blink twice.","pick a window. any window. i’m dizzy.","tab, tab, tab, tab. it’s a rhythm game.","multitasking or panicking? both is fine.","ok breathe. what are we looking for."];
+const POWER={plug:["ooh we’re charging. literally and emotionally.","plugged in at {m}%. recharge era.","electricity. yum."],unplug:["unplugged. we’re free. {m}% of freedom.","going wireless. so mysterious.","{m}% and a dream."],low:["{m}%. we’re cooked. find the charger.","{m}% battery. this is not a drill. well it’s kind of a drill.","i can see the light. charger. please. {m}%."],full:["100%. at least one of us is.","fully charged. unplug and go live."]};
 /* mumbled in their sleep, when you are still up after bedtime */
-const LATE={study:['Zzz… so clever… finish the page… then bed.','Zzz… proud of you… sleep helps you remember.'],work:['Zzz… it can wait till morning…','Zzz… you did enough today…'],scroll:['Zzz… not that one… go to bed…'],other:['Zzz… five more minutes… then sleep…','Zzz… turn the light off…','Zzz… still up?…']};
+const LATE={study:["zzz… academic weapon… needs sleep…","zzz… you know it already… go to bed…"],work:["zzz… it’s not that deep… do it tomorrow…","zzz… nobody is emailing back at this hour…"],scroll:["zzz… revenge bedtime… i see you…","zzz… put the reel down…"],other:["zzz… we’re so cooked tomorrow…","zzz… sleepmaxxing… join me…","zzz… still up?… be serious…","zzz… bedtime was ages ago bestie…"]};
 /* small talk between two pets: who speaks, and what */
 const CHATS=[
- ['toffee','rani','Your crown is crooked.','It is not. …Is it?'],['rani','toffee','Bow, cat.','I’m lying down. That counts.'],
- ['panda','malai','Is that a picnic basket?','Carrots only!','I’ll take ten.'],['malai','panda','Race you to the edge!','You go. I’ll watch.'],
- ['foxi','toffee','I know where the treats are.','So do I. I ate them.'],['toffee','foxi','What’s the plan?','Nap first.','Good plan.'],
- ['foxi','panda','Guard this. Tell no one.','Is it food?','…No.','Then no.'],['panda','rani','Do bees share honey?','With kings and pandas, yes.'],
- ['malai','rani','Your wings are so shiny!','I know. Thank you.'],['foxi','malai','You hop very loudly.','THUMP. Sorry.'],
- ['rani','foxi','Are you awake?','I’m thinking. With my eyes shut.'],['malai','toffee','Do you want to hop?','I want to nap. Next to you.']];
+ ['toffee','rani',"your crown is crooked.","it’s called styling. …is it really?"],['rani','toffee',"bow, cat.","i’m lying down. that’s a deep bow."],
+ ['panda','malai',"is that a picnic basket?","carrots only!","i’ll take ten."],['malai','panda',"race you to the edge!","you go. i’ll clap."],
+ ['foxi','toffee',"i know where the treats are.","so do i. i ate them."],['toffee','foxi',"what’s the plan?","nap first.","elite plan."],
+ ['foxi','panda',"guard this. tell no one.","is it food?","…no.","then no."],['panda','rani',"do bees share honey?","with kings and pandas, yes."],
+ ['malai','rani',"your wings are so shiny!!","i know. thank you. go on."],['foxi','malai',"you hop so loudly.","THUMP. sorry!!"],
+ ['rani','foxi',"are you asleep?","i’m thinking. with my eyes shut."],['malai','toffee',"do you want to hop?","i want to nap. next to you."],
+ ['toffee','malai',"who’s the favourite. be honest.","all of us!!","so me."],['panda','toffee',"on a scale of 1 to snack?","snack.","correct."],
+ ['rani','malai',"rate my entrance.","ten out of ten!! you flew!!"],['foxi','rani',"i have lore about you.","delete it."],
+ ['malai','foxi',"what’s your roman empire?","the chicken i almost caught.","aww!!"],['toffee','panda',"are they working or pretending?","shh. let them cook."]];
 /* games they ask for; the button starts them */
-const INVITES={toffee:['Ball? Now? Please?','Throw it','ball'],rani:['Watch me do a lap!','Go, Rani!','fly'],panda:['My paws are empty.','Feed Ladoo','feed'],foxi:['Want to see a trick?','Show me','fox'],malai:['Shall I lay the blanket?','Picnic!','basket']};
+const INVITES={toffee:["ball? now? please? i’ll be normal about it.",'Throw it','ball'],rani:["watch me do a lap. it’s going to eat.",'Go, Rani!','fly'],panda:["my paws are empty. tragic.",'Feed Ladoo','feed'],foxi:["wanna see a trick? no pressure.",'Show me','fox'],malai:["picnic?? picnic!! i brought the blanket!",'Picnic!','basket']};
