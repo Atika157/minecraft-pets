@@ -126,6 +126,14 @@ const STAY={
 /* back again */
 const AGAIN={mail:["checking it again? it’s been a minute. literally.","{n} times. they haven’t replied. breathe."],chat:["back in the chat. {n} times now. who IS it.","they text back yet?"],scroll:["{n} times. we need to talk."],
  other:["{app} again? visit number {n}. it’s getting serious.","back so soon. {n} times now.","{n} times in ten minutes. do you live here?","we were JUST here."]};
+/* picked up and thrown */
+const THROWN={air:["AAAAAAA","EXCUSE ME??","PUT ME— AAAA","WHYYYYY","i did NOT sign up for this—"],
+ toffee:["did you just THROW me. ME.","i land on my feet. you’ll land on my list.","i’m knocking your cup over. today.","wow. ok. claws are out."],
+ rani:["you threw a QUEEN. guards!!","my crown touched the FLOOR.","this is treason. actual treason.","i have a stinger, you know."],
+ panda:["i was SNACKING.","i’m not a ball. i’m just round.","my tummy landed first. rude.","you owe me ten sugarcanes. minimum."],
+ foxi:["i’m adding this to the file. the BIG file.","you’ll regret that. not today. but soon.","that was NOT in the plan.","revenge arc: started."],
+ malai:["HEY!! i’m a rabbit not a frisbee!!","THUMP!! that was SO mean!!","no picnic for you!! NONE!!","i’m telling EVERYONE!!"],
+ again:["{n} times. {n}. i’m calling a lawyer.","throw number {n}. we’re not friends right now.","ok i’m officially crashing out.","{n} throws?? who raised you.","do it again and i’m unionising the others."]};
 /* a lot at once */
 const HOP=["{n} things in one minute. are you ok. blink twice.","pick a window. any window. i’m dizzy.","tab, tab, tab, tab. it’s a rhythm game.","multitasking or panicking? both is fine.","ok breathe. what are we looking for."];
 const POWER={plug:["ooh we’re charging. literally and emotionally.","plugged in at {m}%. recharge era.","electricity. yum."],unplug:["unplugged. we’re free. {m}% of freedom.","going wireless. so mysterious.","{m}% and a dream."],low:["{m}%. we’re cooked. find the charger.","{m}% battery. this is not a drill. well it’s kind of a drill.","i can see the light. charger. please. {m}%."],full:["100%. at least one of us is.","fully charged. unplug and go live."]};

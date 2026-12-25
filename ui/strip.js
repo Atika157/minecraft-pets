@@ -178,7 +178,7 @@ function step(t,dt){layout();toyStep(t,dt);const e=edge();let busy=!!(held||vill
     /* a short stroll, but not into somebody else's seat */
     for(let k=0;k<6;k++){p.to=lim(p.x+(Math.random()-.5)*70,-e,e);if(!mob.some(q=>q!==p&&Math.abs(q.to-p.to)<15))break}
     p.flyTo=p.id==='rani'?3+Math.random()*12:0;p.wait=S.focus_left?25+Math.random()*30:4+Math.random()*9}
-   if(p.put&&!p.y&&!p.vy){p.put=false;if(stuck())remember(p)}
+   if(p.put&&!p.y&&!p.vy){p.put=false;if(stuck())remember(p);if(p.cross)landed(p)}else if(p.stomp&&!p.y&&!p.vy){p.stomp--;p.vy=15}
    if(stuck()&&!p.y&&!p.vy&&!playing(p)){p.to=spotX(p);p.flyTo=0}
    if(!still&&!p.y&&!p.vy&&p.mv==null&&!p.pw&&MOOD[S.reason]!=='asleep'&&!p.napping){const d=p.to-p.x,sp=p.run||(villain?chase?34:22:p.id==='panda'?4.5:p.id==='rani'?11:7);if(Math.abs(d)>.5){p.x+=Math.sign(d)*Math.min(Math.abs(d),sp*dt);walk=true;busy=true;want=Math.sign(d)*(p.id==='rani'?.9:1.2)}}}
   if(p.napping||MOOD[S.reason]==='asleep')want=-.12;else if(t<lookT)want=2.6;else if(!walk&&villain)want=lim((villain.x-p.x)/30,-.9,.9);else if(!walk&&chat&&(p===chat.a||p===chat.b))want=(p===chat.a?-1:1)*chat.s*.95;else if(!walk&&mouse)want=lim((mouse.x-p.x)/40,-.9,.9);
@@ -204,8 +204,11 @@ addEventListener('pointerdown',e=>{if(e.button||e.ctrlKey&&MAC||e.target.closest
 addEventListener('pointermove',e=>{const q=at(e);mouse={x:q.x,y:q.y,my:q.y};mouseT=now;alive=now;hurry();if(!held)return stroke(q);if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<5)return;
  if(!down.moved){down.moved=true;if(!down.ball){held.napping=false;if(!held.pw)held.set('party')}}
  const t=performance.now(),dt=Math.max(8,t-down.t)/1000,ny=Math.max(0,q.y-down.dy);held.vx=.6*held.vx+.4*(q.x-held.x)/dt;held.vy=.6*held.vy+.4*(ny-held.y)/dt;held.x=q.x;held.y=ny;down.t=t});
+/* being put down is fine, being thrown is not: cross in the air, and it says so when it lands */
+function thrown(p){p.throws=now-(p.thrownT??-99)<60?p.throws+1:1;p.thrownT=now;p.cross=true;p.napping=false;p.mv=null;hunt=chat=null;if(!p.pw)brief(p,'angry',9);if(!asking&&!rest)say(p,fresh(THROWN.air),2)}
+function landed(p){p.cross=false;p.stomp=still?0:3;if(!p.pw)brief(p,'angry',Math.min(12,4+p.throws*2));if(asking||rest)return;say(p,fresh(p.throws>2?THROWN.again:THROWN[p.id],{mins:p.throws}),4.5);bub.classList.add('mad');nextTalk=Math.max(nextTalk,now+30)}
 function drop(){if(!held)return;const p=held,d=down;held=down=null;document.body.classList.remove('held');
- if(d.moved){const old=performance.now()-d.t>120;p.vx=old?0:lim(p.vx,-110,110);p.vy=old?0:lim(p.vy,-110,130);p.to=p.x;p.put=!d.ball;if(!d.ball)setTimeout(()=>feel(p),900)}
+ if(d.moved){const old=performance.now()-d.t>120;p.vx=old?0:lim(p.vx,-110,110);p.vy=old?0:lim(p.vy,-110,130);p.to=p.x;p.put=!d.ball;if(!d.ball){if(Math.hypot(p.vx,p.vy)>35)thrown(p);else setTimeout(()=>feel(p),900)}}
  else if(!d.ball){p.vx=p.vy=0;if(p.y<9&&p.id!=='rani')p.y=0;else if(p.id==='rani'){p.fly=p.y;p.y=0}
   if(p.napping)wake(p);else if(calm()&&tap(p));else if(calm()){brief(p,'love',2.6);hearts(p);if(!asking)talk(p,'love',2.6)}else if(S.reason==='angry')talk(p,'angry',4)}
  tellHits()}
