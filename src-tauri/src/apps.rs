@@ -187,6 +187,9 @@ impl Battery {
     pub fn step(&mut self, now: Option<(u8, bool)>) -> Option<Remark> {
         let (percent, plugged) = now?;
         let was = self.was.replace(plugged);
+        if was.is_none() {
+            self.full = percent >= 100; // full since before we started: not news
+        }
         if plugged || percent > 25 {
             self.low = false;
         }
@@ -434,6 +437,8 @@ mod tests {
         assert_eq!((go(20, false), go(19, false), go(18, true)), (Some("low"), None, Some("plug")));
         assert_eq!((go(100, true), go(100, true)), (Some("full"), None));
         assert_eq!(Battery::default().step(None), None, "a desktop computer");
+        let mut b = Battery::default();
+        assert!((0..5).all(|_| b.step(Some((100, true))).is_none()), "always plugged in");
     }
     #[test]
     fn opening_things_gets_a_comment_but_not_a_flood() {
