@@ -28,7 +28,7 @@ const GLASS_GAP: i64 = 20 * 60; // one glass counts at most this often
 const ASLEEP_GAP: i64 = 60; // a hole this long between ticks means the laptop slept
 
 pub fn default_sites() -> Vec<String> {
-    ["instagram", "tiktok", "facebook", "x", "reddit", "snapchat", "youtube shorts"].map(String::from).to_vec()
+    ["instagram", "tiktok", "facebook", "x", "reddit", "snapchat", "youtube shorts", "threads", "tumblr", "9gag"].map(String::from).to_vec()
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -42,7 +42,10 @@ pub struct Settings {
     pub accent: String, // buttons and panels: berry, plum, rose, sage or "#rrggbb"
     pub ground: bool,
     pub tricks: bool,
-    pub sticky: bool, // they stay where you put them, and sit still
+    /// may they stroll about? Off: they sit still where you put them, which costs almost nothing.
+    /// (Up to 0.3.0 this was "sticky", the other way round and off, so old files start still too.)
+    pub walk: bool,
+    pub follow: bool, // do they look at the mouse, and chase it when they may walk?
     pub comments: bool, // may they say something about what you do?
     pub chatty: u8, // how much: 1 sometimes, 2 often, 3 about everything
     pub autostart: bool,
@@ -56,10 +59,14 @@ pub struct Settings {
     pub bed: (u32, u32),
     pub wake: (u32, u32),
     pub scroll_on: bool,
+    pub roast: bool, // one comment after another while you scroll
     pub angry_min: u64,
     pub scrollu_on: bool, // may Scrollu walk onto the screen?
     pub scrollu_min: u64, // minutes of scrolling before Scrollu comes
     pub sites: Vec<String>,
+    /// has the list been offered the sites that were added in 0.3.1? Missing in older files.
+    #[serde(default)]
+    pub sites_new: bool,
     /// where a flower was moved to: "water3" -> x, z
     pub garden: BTreeMap<String, (f32, f32)>,
 }
@@ -74,7 +81,8 @@ impl Default for Settings {
             accent: "berry".into(),
             ground: false,
             tricks: true,
-            sticky: false,
+            walk: false,
+            follow: false,
             comments: true,
             chatty: 3,
             autostart: false,
@@ -88,10 +96,12 @@ impl Default for Settings {
             bed: (23, 30),
             wake: (6, 0),
             scroll_on: true,
+            roast: true,
             angry_min: 7,
             scrollu_on: true,
             scrollu_min: 1,
             sites: default_sites(),
+            sites_new: true,
             garden: BTreeMap::new(),
         }
     }
@@ -130,6 +140,14 @@ impl Settings {
         }
         for t in [&mut self.bed, &mut self.wake] {
             *t = (t.0.min(23), t.1.min(59));
+        }
+        if !self.sites_new {
+            self.sites_new = true;
+            for site in ["threads", "tumblr", "9gag"] {
+                if !self.sites.is_empty() && !self.sites.iter().any(|s| s == site) {
+                    self.sites.push(site.into());
+                }
+            }
         }
         self.sites = self.sites.iter().map(|s| crate::sites::tidy(s)).filter(|s| !s.is_empty()).collect();
         // "https://instagram.com" and "instagram" are the same place
@@ -564,6 +582,18 @@ mod tests {
         }
     }
     fn work() -> Seen { Seen::default() }
+    #[test]
+    fn new_sites_are_added_once_and_stay_away_when_removed() {
+        let old: Settings = serde_json::from_str(r#"{"sites":["instagram","reddit"]}"#).unwrap();
+        assert!(old.roast && !old.sites_new);
+        let mut l = Life::at(12, 0);
+        l.b.change(&l.c, old);
+        assert_eq!(l.b.saved.settings.sites, ["instagram", "reddit", "threads", "tumblr", "9gag"]);
+        let mut s = l.b.saved.settings.clone();
+        s.sites.retain(|s| s != "threads");
+        l.b.change(&l.c, s);
+        assert!(!l.b.saved.settings.sites.contains(&"threads".to_string()));
+    }
     fn reels() -> Seen { Seen { site: Some("instagram".into()), ..Default::default() } }
     fn film(idle: u64) -> Seen { Seen { idle, full: true, ..Default::default() } }
 
@@ -810,7 +840,9 @@ mod tests {
     #[test]
     fn pets_stay_where_they_were_put() {
         let mut l = Life::at(12, 0);
-        assert!(!l.b.saved.settings.sticky, "they walk about until you ask them not to");
+        let still = |s: &Settings| !s.walk && !s.follow;
+        assert!(still(&l.b.saved.settings), "they sit still until you ask them to move");
+        assert!(still(&serde_json::from_str(r#"{"sticky":false,"tricks":true}"#).unwrap()), "also after an update");
         l.b.put("toffee", 0.31);
         l.b.put("rani", 7.0);
         l.b.put("dragon", 0.1);
