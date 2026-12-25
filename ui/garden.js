@@ -98,7 +98,7 @@ function petStep(p,t,dt,i){let walk=false,want=0;p.y=Math.max(0,p.y+((p.id==='ra
   if(d>.6){const v=(p.rush?17:p.id==='panda'?4:6)*dt,nx=p.x+dx/d*Math.min(d,v),nz=p.z+dz/d*Math.min(d,v);if(p.id==='rani'||free(nx,nz,.8)){p.x=nx;p.z=nz;walk=true;want=Math.atan2(dx,dz)}else{/* walk round the pond, not through it */const s1=[-dz,dx],side=(nx-POND.x)*s1[0]+(nz-POND.z)*s1[1]>0?1:-1,ax=p.x+s1[0]/d*v*side,az=p.z+s1[1]/d*v*side;if(free(ax,az,.6)){p.x=ax;p.z=az;walk=true;want=Math.atan2(s1[0]*side,s1[1]*side)}else{p.tx=p.x;p.tz=p.z}}}
   else{if(p.rush){p.rush=0;feel(p,'party',1.4)}if((p.wait-=dt)<0){p.wait=4+Math.random()*8;if(Math.random()<.22){p.mf=pick(TRICKS[p.id]);p.mv=t}else if(plants.length&&Math.random()<.6){const f=pick(plants);p.tx=f.x+(Math.random()<.5?-4:4);p.tz=f.z+2.5;p.sniff=f}else for(let k=0;k<9;k++){p.tx=(Math.random()-.5)*(W-12);p.tz=(Math.random()-.5)*(D-10);if(free(p.tx,p.tz,2.5))break}
      p.tx=lim(p.tx,-26,26);p.tz=lim(p.tz,-14,15)}else if(p.sniff){p.sniff.wob=now;p.sniff=null}}}
- if(!walk&&mouse)want=lim((mouse.x-p.x)/24,-.8,.8);p.yaw+=Math.atan2(Math.sin(want-p.yaw),Math.cos(want-p.yaw))*Math.min(1,dt*6);
+ if(!walk&&mouse&&S.settings.follow)want=lim((mouse.x-p.x)/24,-.8,.8);p.yaw+=Math.atan2(Math.sin(want-p.yaw),Math.cos(want-p.yaw))*Math.min(1,dt*6);
  p.g.position.set(p.x,p.y,p.z);p.g.rotation.y=p.yaw;p.sh.position.y=.1-p.y*2;pose(p,t,walk)}
 
 /* ---------- one step ---------- */

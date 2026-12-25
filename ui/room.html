@@ -22,12 +22,13 @@
   <button role="tab" data-tab="settings" data-i="gear">Settings</button>
   <button role="tab" data-tab="garden" data-i="flower" class="star">My garden</button>
  </nav>
+ <button class="chip" id="chip" title="Go to the focus timer" hidden><i></i>Focus <b></b></button>
  <button class="level" id="level" title="See clothes and powers"><div><canvas id="face" aria-hidden="true"></canvas><p><small>Your level</small><b id="lvl"></b><small><span id="sparks">0 sparks</span></small></p></div><div class="meter"><i id="nextB"></i></div><small id="nextN"></small></button>
 </aside>
 <main>
  <section data-page="today">
   <div class="hero" id="hero">
-   <svg viewBox="0 0 800 318" preserveAspectRatio="xMidYMax slice" aria-hidden="true" id="scene"></svg>
+   <svg viewBox="0 0 800 318" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" id="scene"></svg>
    <div class="stage" id="stage"><canvas id="live" aria-hidden="true"></canvas><div class="say" id="heroSay"><span></span></div></div>
    <div class="hello"><h1 id="hello">Hello</h1><p id="date"></p>
     <div class="tags"><span id="state"></span><span style="--c:var(--water)"><i></i><s id="tagW"></s></span><span style="--c:var(--eye)"><i></i><s id="tagB"></s></span></div>
@@ -122,7 +123,6 @@
   <p class="hint">Right-click any pet for the quick menu. Press <span id="keys">Ctrl + Alt + D</span> anywhere to log a glass. Everything stays in one small file on this computer.</p>
  </section>
 </main>
-<button class="chip" id="chip" title="Go to the focus timer" hidden><i></i>Focus <b></b></button>
 <div class="toast" role="status"><span id="toast"></span><button id="toastB" hidden></button></div>
 <script src="three.min.js"></script>
 <script src="models.js"></script>

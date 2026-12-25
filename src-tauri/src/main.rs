@@ -122,7 +122,7 @@ fn settings(app: AppHandle, new: Settings) {
     fresh_menu(&app);
     tell(&app);
 }
-/// A pet was put down here ("Stay where I put them").
+/// A pet was put down here, and stays there unless they may walk around.
 #[tauri::command]
 fn spot(app: AppHandle, id: String, x: f32) {
     brain(&app).put(&id, x);

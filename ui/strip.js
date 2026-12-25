@@ -4,7 +4,8 @@
 {
 const T=window.__TAURI__,call=(c,a)=>T.core.invoke(c,a).catch(e=>console.warn(c,e)),on=(n,f)=>T.event.listen(n,e=>f(e.payload));
 const $=s=>document.querySelector(s),pick=a=>a[Math.floor(Math.random()*a.length)],lim=(v,a,b)=>Math.max(a,Math.min(b,v));
-const world=scene(),cv=R.domElement,PX=4.9,LOW=46;
+/* measured over every mood, trick and power: nobody reaches further than 19 to the side or 29 up */
+const world=scene(),cv=R.domElement,PX=4.9,LOW=38,CALM=14,BUSY=21;
 document.body.prepend(cv);R.setClearColor(0,0);
 let S=null,mob=[],now=0,seen=true,unit=PX,WW=300,H=LOW,floor=2.5;
 let visit=0,held=null,mouse=null,lookT=-9,rest=0,villain=null,chase=false,picnicG=null,picnicEnd=0,nextTalk=60,nextAsk=0,asking='';
@@ -17,13 +18,13 @@ const MOOD={away:'asleep',bed:'asleep',sad:'sad',angry:'angry',worried:'worried'
 /* only the part of the strip where somebody is gets drawn: [left, right] in screen pixels.
    It grows at once, in steps, and shrinks after two quiet seconds, so the canvas is rarely resized. */
 let box=null,boxT=0;
-function reach(){const w=innerWidth;if(!S||S.settings.ground||held||picnicG||balls.length||mob.some(p=>p.pw||p.mv!=null))return[0,w];
- const X=mob.concat(foods,villain||[]).map(p=>sx(p.x));if(!X.length)return[0,w];const m=22*unit,a=Math.max(0,Math.floor((Math.min(...X)-m)/128)*128),b=Math.min(w,Math.ceil((Math.max(...X)+m)/128)*128);
+function reach(){const w=innerWidth;if(!S||S.settings.ground||held||picnicG||balls.length)return[0,w];
+ const X=mob.concat(foods,villain||[]).map(p=>sx(p.x));if(!X.length)return[0,w];const m=(mob.some(p=>p.pw||p.mv!=null)||villain?BUSY:CALM)*unit,a=Math.max(0,Math.floor((Math.min(...X)-m)/128)*128),b=Math.min(w,Math.ceil((Math.max(...X)+m)/128)*128);
  if(!box||box[1]>w||a<box[0]||b>box[1]){boxT=now;return box=[box&&box[1]<=w?Math.min(a,box[0]):a,box&&box[1]<=w?Math.max(b,box[1]):b]}
  if(a===box[0]&&b===box[1])boxT=now;else if(now-boxT>2){boxT=now;box=[a,b]}return box}
 function layout(){unit=PX*S.settings.size/100;WW=innerWidth/unit;floor=S.settings.ground?5.5:2.5;
  /* as high as the highest of them, in steps: the whole screen would take 60 MB */
- const top=Math.max(0,...mob.map(p=>p.y+p.fly+(p.pw?30:0)),...balls.map(o=>o.y-10),...foods.map(o=>o.y-10)),want=held?innerHeight/unit:Math.min(innerHeight/unit,LOW+(top>18?Math.ceil((top-18)/24)*24:0));
+ const top=Math.max(0,...mob.map(p=>p.y+p.fly),...balls.map(o=>o.y-10),...foods.map(o=>o.y-10)),want=held?innerHeight/unit:Math.min(innerHeight/unit,LOW+(top>2?Math.ceil((top-2)/24)*24:0));
  H=want;const h=Math.round(H*unit),d=Math.min(devicePixelRatio||1,2),[x0,x1]=reach(),w=x1-x0;
  if(cv.dataset.k!==`${x0} ${w} ${h} ${d}`){cv.dataset.k=`${x0} ${w} ${h} ${d}`;cv.style.left=x0+'px';cv.style.width=w+'px';cv.style.height=h+'px';R.setPixelRatio(d);R.setSize(w,h,false)}
  const mid=H/2-floor;cam.left=x0/unit-WW/2;cam.right=x1/unit-WW/2;cam.top=H/2;cam.bottom=-H/2;cam.position.set(0,mid+9,60);cam.lookAt(0,mid,0);cam.updateProjectionMatrix()}
